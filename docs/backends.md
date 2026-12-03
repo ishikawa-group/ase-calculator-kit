@@ -209,8 +209,8 @@ NequIP. To avoid a download, pass `model_path="path/to/model.nequip.zip"`.
 Loading one sets torch's default dtype to float64 for the rest of the process
 (nequip 0.18, measured on an H100). A SevenNet ASE calculator or UMA's Nitro
 path built afterwards in the same process raised
-`both inputs should have same dtype`. When comparing models in one script,
-create the NequIP calculator last or run it in its own process.
+`both inputs should have same dtype`. When comparing models, run NequIP in a
+process of its own; building it last was not measured.
 
 ### MatterSim `model`
 

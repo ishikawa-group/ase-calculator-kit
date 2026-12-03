@@ -11,7 +11,10 @@ Batch mode does not help **one large system** (a single 2000-atom MD cell
 already fills the GPU); keep `get_calculator` there. How much it helps depends
 on the model: for 256 single points and 64 relaxations of 37-atom slabs on an
 H100 MIG slice, SevenNet ran 5–6× faster and UMA 1.3–1.5× faster than one ASE
-call per structure ([Validation records](validation-records.md#throughput)).
+call per structure, once the GPU memory had been measured. That measurement
+made UMA's first call on the 256 slabs take 187 s against 12.8 s for the ASE
+loop, so a one-off UMA run is slower in batch mode
+([Validation records](validation-records.md#throughput)).
 
 ## Install
 
@@ -175,8 +178,8 @@ Loading a NequIP model, in batch or ASE mode, sets torch's default dtype to
 float64 for the rest of the Python process (nequip 0.18). Models built after
 it can then fail: SevenNet's ASE calculator and UMA's Nitro path raised
 `both inputs should have same dtype`. SevenNet's batch model was unaffected.
-When comparing models in one script, build the NequIP model last or run it in
-its own process.
+When comparing models, run NequIP in a process of its own (as the GPU
+validation does); building it last was not measured.
 
 ## Dispersion
 
