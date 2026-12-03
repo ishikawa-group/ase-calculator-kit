@@ -11,7 +11,7 @@ abstract: >-
 type: software
 license: MIT
 version: 0.7.0
-date-released: "2026-12-03"
+date-released: "2026-12-04"
 repository-code: "https://github.com/ishikawa-group/ase-calculator-kit"
 url: "https://github.com/ishikawa-group/ase-calculator-kit"
 keywords:

@@ -3,7 +3,7 @@
 ## 0.7.0
 
 Batched energies, relaxations and MD on torch-sim; SevenNet uses FlashTP
-automatically (release preparation: 2026-12-03).
+automatically (release preparation: 2026-12-04).
 
 - **`get_batch_calculator(name, **kwargs)`** builds the backend's own torch-sim
   model from the same name and keywords as `get_calculator`, with the same
