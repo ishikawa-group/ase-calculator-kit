@@ -20,3 +20,9 @@ For the MPS-supported backends, `device="auto"` resolves to `mps` on Apple
 Silicon when no CUDA device is present. NequIP, OrbMol, MACE and UMA accept only
 `"cpu"` / `"cuda"`; passing `device="mps"` raises a clear `ValueError`, and
 `device="auto"` falls back to `cpu`.
+
+**Batch mode** (`get_batch_calculator`, 0.7.0) refuses `device="mps"` for every
+backend, and `device="auto"` resolves to `cuda` or `cpu` there: torch-sim's
+neighbour lists and the batched models have not been measured on Apple Silicon,
+and this table is filled by measurement, not assumption. Batch mode runs on the
+CPU, which is how its unit tests run on a Mac.

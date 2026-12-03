@@ -1,5 +1,93 @@
 # Changelog
 
+## 0.7.0
+
+Batched energies, relaxations and MD on torch-sim; SevenNet uses FlashTP
+automatically (release preparation: 2026-12-04).
+
+- **`get_batch_calculator(name, **kwargs)`** builds the backend's own torch-sim
+  model from the same name and keywords as `get_calculator`, with the same
+  checks (SevenNet `modal="auto"`, UMA tasks and fine-tunes, MACE heads, the D3
+  policy table), all run before torch-sim is imported. Supported: `sevennet`,
+  `uma`/`fairchem` (fairchem's FP32 `"batch"` preset; `inference_settings=` is
+  refused), `esen`, `mattersim`, `nequip`, `mace` (in the MACE environment;
+  `accelerator` `"none"`/`"cueq"`/`"oeq"`) and `orb`. CHGNet, MatGL and the DFT
+  backends raise the new `BatchNotSupportedError` with the reason.
+- **`batch_singlepoint`, `batch_relax`, `batch_md` and `to_batch_state`** take and
+  return ASE `Atoms`: copies in input order with a `SinglePointCalculator`
+  (energy, forces, stress for periodic structures; NaN kept as NaN) and `info`,
+  tags, masses and constraints kept. Every structure is checked before the first
+  group is computed. They carry `FixAtoms` into torch-sim and refuse any other ASE
+  constraint, read and validate `atoms.info` charge/multiplicity for molecular
+  models, converge relaxations on `fmax` (`info["converged"]` per structure;
+  `optimizer="fire"` by default, or `"lbfgs"`/`"bfgs"`/`"gradient_descent"`, with
+  each setting routed to torch-sim's init or step function by name),
+  relax cells through torch-sim's Frechet filter, split inputs by `pbc`, and
+  size batches to GPU memory on CUDA. Plain `ts.optimize(system=atoms_list)`
+  drops FixAtoms and `atoms.info` and converges on energy (torch-sim 0.6.2).
+- The returned model refuses a molecular state without charge and spin; fairchem's
+  and MACE's torch-sim interfaces would otherwise compute a neutral system.
+- **The helpers choose the batch size for speed, under a memory cap.** They take
+  the largest batch within 2 % of the fastest (closer than one timing can tell
+  apart; a clearly slower size is never taken), among sizes whose measured
+  memory stayed under `max_memory_fraction` (new keyword, default 0.7) of the
+  GPU memory free at the start of each call, doubling the size until a doubling
+  gains less than 3 %. `batch_singlepoint` measures the size on the input
+  itself: the structures, largest first, run in batches of 1, 1, 2, 2, 4, 4, ...
+  and every result is kept, so the calculation starts at once and nothing is
+  computed twice; one size that is not faster is forgiven there. A remainder too
+  short to time the next size runs as one batch when it fits, and repeated calls
+  on the same input settle within two or three calls. `batch_relax` and
+  `batch_md` time copies of the largest structure first (a few seconds) unless a
+  plan is stored. torch-sim's own probe grows to out-of-memory or 500 000 atoms
+  (five UMA structures: 1083 s on an H100 MIG slice) and `ts.optimize` runs it
+  two or three times per call. Plans are kept on the model per `pbc` and reused
+  for structures within 25 % of the measured size, at the fastest measured size
+  that fits the memory free at the start of that call, so another model loaded
+  on the same GPU beforehand shrinks the batch. Single points call the model
+  directly instead of `ts.static`, whose per-call memory metric on the GPU cost
+  as much as SevenNet's forward pass; relaxations refill the batch as structures
+  converge. Warp's "Failed to allocate" counts as out of memory, which torch-sim
+  0.6.0 (the version `[orb,batch]` gets) does not.
+- **UMA batch mode no longer slows down per structure as the batch grows.**
+  fairchem's MOLE layers cut each system out of the batch with a slice whose
+  backward allocates the whole checkpoint block again (UMA: 18 ms per slab at
+  8, 37 ms at 256). The kit binds a `torch.split` version to its own UMA batch
+  model's layers: same weights and arithmetic, 13 ms per slab from 32 to 256,
+  and differences from upstream of the size of upstream's own rerun-to-rerun
+  scatter (forces: 1.2e-3 against 9.2e-4 eV/Å). Only the audited fairchem-core 2.24.0 source is changed; any other
+  version keeps upstream's layer and warns. 256 UMA + D3 single points now
+  take 3.5 s in batch mode (9.5 s before; ASE loop 12.8–19.4 s).
+- MatterSim's batch model refuses structures with no periodic axis: mattersim
+  1.2.5's torch-sim wrapper returned a NaN energy for a rattled water molecule.
+  Use `get_calculator("mattersim")` for gas-phase molecules.
+- Documented: loading a NequIP model sets torch's default dtype to float64 for
+  the rest of the process (ASE and batch), which breaks a SevenNet ASE
+  calculator or UMA Nitro created afterwards.
+- **Batch `dispersion=True` is the ASE path's D3**: torch-dftd's `DFTD3Module`
+  with the same parameters (float32, 14 Å, polynomial smoothing, BJ/zero) on the
+  whole batch, with torch-sim's GPU neighbour list. It matches
+  `TorchDFTD3Calculator` to float32 round-off (unit-tested); torch-sim's and
+  sevenn's batched D3 (≈50 Å hard cutoff) are deliberately not used.
+- **SevenNet `enable_flash` now defaults to `"auto"`** in `get_calculator` and
+  `get_batch_calculator`: FlashTP when the device is CUDA, `flashTP_e3nn` is
+  importable and neither cueq nor oeq is requested; plain e3nn otherwise, with
+  one warning on CUDA without FlashTP. `True` keeps 0.6.2's strict checks.
+  FlashTP still cannot be an extra (not on PyPI, no wheels, built against the
+  local torch/CUDA); the docs give the one-line build.
+- New `batch` extra, `torch-sim-atomistic>=0.6,<0.7`, also in `all`; pinned to
+  0.6.2 in `constraints.txt`. `[orb,batch]` resolves to torch-sim 0.6.0 because
+  orb-models 0.7.0 pins `nvalchemi-toolkit-ops<0.4`; CI checks that.
+  `device="mps"` is refused in batch mode until measured.
+- Docs: `docs/batch.md`; README, API, backends (FlashTP), devices and the
+  Japanese guide updated. Tests: `tests/test_batch_factory.py` (no torch),
+  `tests/test_batch_torchsim.py` (torch-sim, no weights; skipped in CI),
+  `tests/test_fairchem_mole.py` (the MOLE split against a re-implementation of
+  upstream's loop, values and gradients),
+  `tests/gpu/tsubame_validation_070_batch.py` (GPU parity and timings) and
+  `tests/gpu/tsubame_profile_070_batch.py` (where the time goes). The scripts
+  for GPU nodes moved from `tests/` to `tests/gpu/`.
+
 ## 0.6.4
 
 Add fairchem-core 2.24's two UMA fine-tunes (release preparation: 2026-10-30).

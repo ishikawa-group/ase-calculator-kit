@@ -39,3 +39,15 @@ class ESENBackend(FairChemBackend):
         return super().create_calculator(
             model=model, task=task, inference_settings=inference_settings, **kwargs
         )
+
+    def create_batch_model(self, *, model="esen-sm-conserving-all-omol", task="omol", **kwargs):
+        """Batched eSEN through fairchem's torch-sim interface (``batch`` preset).
+
+        Charge and multiplicity are required per structure, exactly as in
+        :meth:`create_calculator`; see :meth:`FairChemBackend.create_batch_model`.
+        """
+        if model not in ESEN_MODELS:
+            raise ValueError(f"Unknown eSEN model {model!r}. Supported: {ESEN_MODELS}")
+        if task != "omol":
+            raise ValueError("The eSEN backend supports only task='omol'.")
+        return super().create_batch_model(model=model, task=task, **kwargs)

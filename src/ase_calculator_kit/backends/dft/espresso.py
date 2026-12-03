@@ -15,6 +15,10 @@ from ..base import BaseBackend
 
 class EspressoBackend(BaseBackend):
     name = "qe"
+    batch_unsupported_reason = (
+        "DFT backends run an external program or PySCF one structure "
+        "at a time; batch mode is for MLIPs."
+    )
 
     def create_calculator(
         self,

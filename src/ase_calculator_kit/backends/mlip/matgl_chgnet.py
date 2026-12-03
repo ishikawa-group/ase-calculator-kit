@@ -72,6 +72,10 @@ class MatGLCHGNetBackend(BaseBackend):
     """Existing MatPES weights with consistent three-body energy derivatives."""
 
     name = "matgl-chgnet"
+    batch_unsupported_reason = (
+        "matgl 4.0 ships no torch-sim interface, and the kit's three-body "
+        "gradient correction exists only for the ASE calculator."
+    )
 
     def create_calculator(
         self,

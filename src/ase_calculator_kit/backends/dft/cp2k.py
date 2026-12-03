@@ -97,6 +97,10 @@ def _input_template(value: Any) -> str:
 
 class Cp2kBackend(BaseBackend):
     name = "cp2k"
+    batch_unsupported_reason = (
+        "DFT backends run an external program or PySCF one structure "
+        "at a time; batch mode is for MLIPs."
+    )
 
     def create_calculator(
         self,

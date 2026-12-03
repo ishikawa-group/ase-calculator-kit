@@ -11,7 +11,9 @@ import yaml
 _ROOT = Path(__file__).resolve().parents[1]
 
 #: Individual backend extras that can share one environment, in pyproject order.
-_BACKEND_EXTRAS = ("chgnet", "matgl", "sevennet", "mattersim", "nequip", "uma", "esen", "dispersion")
+_BACKEND_EXTRAS = (
+    "chgnet", "matgl", "sevennet", "mattersim", "nequip", "uma", "esen", "dispersion", "batch",
+)
 
 #: Extras deliberately excluded from `all`, and why each one is.
 #:

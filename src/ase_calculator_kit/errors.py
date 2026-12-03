@@ -31,6 +31,10 @@ _INSTALL_NOTES = {
         "e3nn==0.4.4, while sevenn, fairchem-core, mattersim and nequip all "
         "require e3nn>=0.5, so MACE cannot coexist with the other backends."
     ),
+    "batch": (
+        " Batch mode runs on torch-sim; the backend's own extra is needed as "
+        "well, for example pip install 'ase-calculator-kit[sevennet,batch]'."
+    ),
     "orb": (
         " On Python 3.13 and newer that command fails while building dm-tree: "
         "orb-models pins dm-tree==0.1.8, whose newest wheels are cp312. See "
@@ -58,8 +62,8 @@ _INSTALL_NOTES = {
 _DIRECT_INSTALLS = {
     # FlashTP (SevenNet's fused tensor products) is a CUDA extension compiled
     # against the torch already installed, hence --no-build-isolation; it needs
-    # a CUDA toolkit (nvcc) >= 12 matching that torch. CUDA_ARCH_LIST="90"
-    # pins the build to H100 when the build host has no GPU.
+    # a CUDA toolkit (nvcc) whose major version matches torch.version.cuda.
+    # CUDA_ARCH_LIST="90" pins the build to H100 when the build host has no GPU.
     "flashTP_e3nn": (
         "pip install --no-build-isolation "
         "git+https://github.com/SNU-ARC/flashTP.git@v0.1.1"
@@ -69,6 +73,15 @@ _DIRECT_INSTALLS = {
         "git+https://github.com/WillBaldwin0/graph_electrostatics.git@v0.4.0"
     ),
 }
+
+
+class BatchNotSupportedError(CalculatorKitError, NotImplementedError):
+    """Raised by :func:`get_batch_calculator` for a backend with no batch mode.
+
+    The message says *why*: the upstream package ships no torch-sim interface,
+    its dependencies cannot be installed next to torch-sim, or the backend is
+    a DFT program that runs one structure at a time.
+    """
 
 
 class MissingDependencyError(CalculatorKitError, ImportError):
@@ -95,6 +108,7 @@ class MissingDependencyError(CalculatorKitError, ImportError):
             "mace-torch": "mace",
             "fairchem-core": "uma",
             "orb-models": "orb",
+            "torch-sim-atomistic": "batch",
         }.get(backend.lower(), backend.lower())
         super().__init__(
             f"{backend} is not installed. "

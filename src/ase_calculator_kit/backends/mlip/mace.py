@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 import warnings
 from pathlib import Path
+from typing import Any
 
 from ase import Atoms
 from ase.calculators.calculator import Calculator
@@ -25,6 +26,7 @@ from ase.calculators.calculator import Calculator
 from ...device import resolve_device
 from ...dispersion import precheck_dispersion_xc, wrap_with_d3
 from ...errors import MissingDependencyError
+from .._batch import load_torchsim
 from ..base import BaseBackend
 from ._molecular_state import molecular_calculator_type
 
@@ -523,3 +525,109 @@ class MACEBackend(BaseBackend):
                 cutoff_smoothing=dispersion_cutoff_smoothing,
             )
         return bare
+
+    def create_batch_model(
+        self,
+        *,
+        device: str = "auto",
+        model: str | Path = "mh-1",
+        head: str | None = "auto",
+        default_dtype: str = "float64",
+        accelerator: str = "none",
+        dispersion: bool = False,
+        dispersion_xc: str | None = None,
+        dispersion_damping: str | None = None,
+        dispersion_cutoff: float | None = None,
+        dispersion_cutoff_smoothing: str | None = None,
+        **kwargs,
+    ) -> Any:
+        """Create MACE's torch-sim model for batched runs.
+
+        The checkpoint is loaded and its head checked exactly as in
+        :meth:`create_calculator`, then the network is handed to mace-torch's
+        own ``MaceTorchSimModel``. ``accelerator`` is ``"none"`` (default),
+        ``"cueq"`` or ``"oeq"``; the ASE path's ``"auto"`` probe is not
+        repeated here, so an accelerator is used only when asked for.
+
+        MACE-OMOL-0 and MACE-POLAR-1 need integer ``atoms.info["charge"]`` and
+        ``atoms.info["spin"]`` (multiplicity) for every structure; POLAR also
+        reads ``atoms.info["external_field"]`` (V/Angstrom, zero if absent).
+        """
+        if accelerator not in ("none", "cueq", "oeq"):
+            raise ValueError(
+                f"Batch accelerator must be 'none', 'cueq' or 'oeq', got {accelerator!r}."
+            )
+        model = _canonical_model(model)
+        is_omol = str(model) == "omol-0"
+        is_polar = str(model) in POLAR_MODELS
+        if is_polar:
+            _require_polar_runtime()
+        resolved_head = _resolve_head(model, head)
+        _validate_known_head(model, resolved_head)
+        d3_xc = precheck_dispersion_xc(
+            self.name, _policy_key(model, resolved_head),
+            dispersion=dispersion, dispersion_xc=dispersion_xc,
+            dispersion_damping=dispersion_damping,
+            dispersion_cutoff=dispersion_cutoff,
+            dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
+        )
+        resolved_device = resolve_device(device)
+        torchsim = load_torchsim()
+        try:
+            if is_omol:
+                from mace.calculators import mace_omol as build
+            elif is_polar:
+                from mace.calculators import mace_polar as build
+            else:
+                from mace.calculators import mace_mp as build
+            from mace.calculators.mace_torchsim import MaceTorchSimModel
+        except ImportError as exc:  # pragma: no cover - exercised via tests with mocks
+            raise MissingDependencyError("mace-torch") from exc
+        import torch
+
+        params: dict = {
+            "model": "extra_large" if is_omol else model,
+            "device": resolved_device,
+            "default_dtype": default_dtype,
+        }
+        if resolved_head is not None and not is_omol:
+            params["head"] = resolved_head
+        loaded = build(**params)
+        _reject_silent_head_fallback(loaded, resolved_head)
+        network = loaded.models[0]
+        base = MaceTorchSimModel(
+            network,
+            device=torch.device(resolved_device),
+            dtype=torch.float64 if default_dtype == "float64" else torch.float32,
+            head="omol" if is_omol else resolved_head,
+            enable_cueq=accelerator == "cueq",
+            enable_oeq=accelerator == "oeq",
+            compute_stress=not (is_omol or is_polar),
+            **kwargs,
+        )
+        molecular = is_omol or is_polar
+        extras = {"charge": "charge", "spin": "spin"} if molecular else {}
+        if is_polar:
+            extras["external_E_field"] = "external_field"
+        return torchsim.wrap_batch_model(
+            base,
+            settings={
+                "backend": self.name,
+                "model": str(model),
+                "head": "omol" if is_omol else resolved_head,
+                "default_dtype": default_dtype,
+                "accelerator": accelerator,
+            },
+            d3_xc=d3_xc,
+            device=resolved_device,
+            dispersion_damping=dispersion_damping,
+            dispersion_cutoff=dispersion_cutoff,
+            dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
+            requires_charge_spin=molecular,
+            extras=extras or None,
+            # mace-torch's torch-sim path builds PolarMACE's k-grid from the
+            # cell even when nothing is periodic, and a zero cell gives NaN
+            # bounds. With pbc=False the energy does not depend on the cell
+            # (measured: zero, 20 and 40 Angstrom boxes agree exactly in ASE).
+            molecule_cell_padding=20.0 if is_polar else None,
+        )

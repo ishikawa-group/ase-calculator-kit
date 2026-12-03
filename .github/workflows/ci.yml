@@ -84,7 +84,7 @@ jobs:
             # in `all`: mace-torch pins e3nn==0.4.4 against the others'
             # e3nn>=0.5, and orb-models pins dm-tree==0.1.8, whose newest
             # wheels are cp312 (see the next step).
-            for extra in chgnet matgl sevennet mattersim nequip mace orb uma esen dispersion pyscf pyscf-dispersion gpu4pyscf-cuda12x all; do
+            for extra in chgnet matgl sevennet mattersim nequip mace orb uma esen dispersion batch pyscf pyscf-dispersion gpu4pyscf-cuda12x all; do
               if uv pip compile pyproject.toml --extra "$extra" \
                    --python-version "$py" -q >/dev/null 2>&1; then
                 actual=resolves
@@ -133,3 +133,15 @@ jobs:
             fi
           done
           exit $status
+
+      - name: The orb and batch extras co-install through torch-sim 0.6.0
+        # orb-models 0.7.0 pins nvalchemi-toolkit-ops<0.4; torch-sim 0.6.1+
+        # needs >=0.4. The batch extra's floor of 0.6.0 is what keeps
+        # '[orb,batch]' installable, so this fails if either side moves and
+        # the floor (or the orb batch notes in AGENTS.md) needs revisiting.
+        run: |
+          set -eu
+          plan=$(uv pip compile pyproject.toml --extra orb --extra batch \
+                   --python-version 3.12 --only-binary dm-tree -q)
+          echo "$plan" | grep -E '^(torch-sim-atomistic|nvalchemi-toolkit-ops)=='
+          echo "$plan" | grep -q '^torch-sim-atomistic==0\.6\.0$'

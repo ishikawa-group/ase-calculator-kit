@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ase.calculators.calculator import Calculator
 
 from ...device import resolve_device
 from ...dispersion import precheck_dispersion_xc
 from ...errors import MissingDependencyError
+from .._batch import load_torchsim
 from ..base import BaseBackend
 from ._molecular_state import molecular_calculator_type
 
@@ -20,6 +23,20 @@ _MODEL_ALIASES = {"orbmol-v2": "orbmol-v2", "orbmol_v2": "orbmol-v2"}
 
 #: Precisions ``orb_models.forcefield.pretrained`` accepts.
 PRECISIONS = ("float32-high", "float32-highest", "float64")
+
+
+def _check_selection(model: str, precision: str) -> str:
+    key = _MODEL_ALIASES.get(model.lower().strip())
+    if key is None:
+        choices = ", ".join(sorted(set(_MODEL_ALIASES.values())))
+        raise ValueError(
+            f"Unknown orb model {model!r}. This backend loads {choices}; "
+            "other orb-models checkpoints are not supported yet."
+        )
+    if precision not in PRECISIONS:
+        valid = ", ".join(repr(name) for name in PRECISIONS)
+        raise ValueError(f"Unknown precision {precision!r}. Supported: {valid}.")
+    return key
 
 
 class OrbBackend(BaseBackend):
@@ -119,16 +136,7 @@ class OrbBackend(BaseBackend):
         Ewald sum, so a *charged* system is computed against a neutralizing
         background and its energy is not comparable with the isolated one.
         """
-        key = _MODEL_ALIASES.get(model.lower().strip())
-        if key is None:
-            choices = ", ".join(sorted(set(_MODEL_ALIASES.values())))
-            raise ValueError(
-                f"Unknown orb model {model!r}. This backend loads {choices}; "
-                "other orb-models checkpoints are not supported yet."
-            )
-        if precision not in PRECISIONS:
-            valid = ", ".join(repr(name) for name in PRECISIONS)
-            raise ValueError(f"Unknown precision {precision!r}. Supported: {valid}.")
+        key = _check_selection(model, precision)
         # Validate the dispersion policy before loading the model (fail fast).
         # OrbMol-v2 sits in the always-refused tier, so this only ever returns
         # None or raises — there is no D3 branch below on purpose.
@@ -163,3 +171,59 @@ class OrbBackend(BaseBackend):
         )
         bare.__class__ = molecular_calculator_type(type(bare))
         return bare
+
+    def create_batch_model(
+        self,
+        *,
+        device: str = "auto",
+        model: str = "orbmol-v2",
+        precision: str = "float32-high",
+        compile: bool | None = None,
+        dispersion: bool = False,
+        dispersion_xc: str | None = None,
+        dispersion_damping: str | None = None,
+        dispersion_cutoff: float | None = None,
+        dispersion_cutoff_smoothing: str | None = None,
+        **kwargs,
+    ) -> Any:
+        """Create orb-models' torch-sim model for batched OrbMol-v2 runs.
+
+        orb-models 0.7.0 pins ``nvalchemi-toolkit-ops<0.4`` while torch-sim
+        0.6.1+ requires ``>=0.4``, so the two co-install only with torch-sim
+        0.6.0, which the ``batch`` extra's range admits. Every structure needs
+        integer ``atoms.info["charge"]`` and ``atoms.info["spin"]``.
+        """
+        key = _check_selection(model, precision)
+        precheck_dispersion_xc(
+            self.name, key, dispersion=dispersion, dispersion_xc=dispersion_xc,
+            dispersion_damping=dispersion_damping,
+            dispersion_cutoff=dispersion_cutoff,
+            dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
+        )
+        resolved_device = resolve_device(device)
+        torchsim = load_torchsim()
+        try:
+            from orb_models.forcefield.inference.orb_torchsim import OrbTorchSimModel
+            from orb_models.forcefield.pretrained import orbmol_v2
+        except ImportError as exc:  # pragma: no cover - exercised via tests with mocks
+            raise MissingDependencyError("orb-models") from exc
+        import torch
+
+        potential, atoms_adapter = orbmol_v2(
+            device=resolved_device, precision=precision, compile=compile
+        )
+        base = OrbTorchSimModel(
+            potential,
+            atoms_adapter,
+            device=resolved_device,
+            dtype=torch.float64 if precision == "float64" else torch.float32,
+            **kwargs,
+        )
+        return torchsim.wrap_batch_model(
+            base,
+            settings={"backend": self.name, "model": key, "precision": precision},
+            d3_xc=None,
+            device=resolved_device,
+            requires_charge_spin=True,
+            extras={"charge": "charge", "spin": "spin"},
+        )

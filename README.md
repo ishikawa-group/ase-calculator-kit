@@ -7,7 +7,9 @@
 
 A thin ASE calculator factory for machine-learning interatomic potentials,
 VASP, Quantum ESPRESSO, and molecular PySCF/GPU4PySCF. It selects upstream
-calculators, validates inputs, and records calculation conditions.
+calculators, validates inputs, and records calculation conditions. MLIPs can
+also be built as [torch-sim](https://github.com/TorchSim/torch-sim) models that
+evaluate, relax or run MD on many structures per GPU call.
 
 **MLIP settings are Python keyword arguments. DFT settings use YAML or a
 configuration dictionary.** No heavy backend is imported until requested.
@@ -17,6 +19,7 @@ configuration dictionary.** No heavy backend is imported until requested.
 ```bash
 pip install ase-calculator-kit                 # ASE + PyYAML core
 pip install 'ase-calculator-kit[sevennet]'      # choose a backend
+pip install 'ase-calculator-kit[sevennet,batch]' # + batched GPU evaluation
 pip install 'ase-calculator-kit[orb]'           # OrbMol-v2; Python 3.12
 pip install 'ase-calculator-kit[uma]'           # UMA (Hugging Face access)
 pip install 'ase-calculator-kit[esen]'          # eSEN OMol25
@@ -29,7 +32,7 @@ For Linux x86_64 with NVIDIA CUDA 12:
 pip install 'ase-calculator-kit[gpu4pyscf-cuda12x]'
 ```
 
-`[all]` installs the co-installable MLIP extras and D3. MACE, Orb, and PySCF
+`[all]` installs the co-installable MLIP extras, D3 and batch mode. MACE, Orb, and PySCF
 extras are separate. MACE requires its own environment because its e3nn pin
 conflicts with several other backends:
 
@@ -67,6 +70,25 @@ atoms = bulk("Cu", "fcc", a=3.6)
 atoms.calc = get_calculator("sevennet", model="7net-omni", modal="mpa")
 print(atoms.get_potential_energy())
 ```
+
+## Quickstart: many structures at once
+
+```python
+from ase_calculator_kit import batch_relax, batch_singlepoint, get_batch_calculator
+
+model = get_batch_calculator(
+    "sevennet", model="7net-omni", modal="matpes_pbe",
+    device="cuda", dispersion=True,
+)
+results = batch_singlepoint(atoms_list, model)        # energies, forces, stress
+relaxed = batch_relax(atoms_list, model, fmax=0.05)   # FixAtoms respected
+```
+
+Same names and keywords as `get_calculator`, the same D3, and plain `Atoms`
+in and out; the model also plugs into `ts.optimize` / `ts.integrate`.
+SevenNet uses FlashTP automatically on CUDA when it is installed. See
+[batch mode](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/docs/batch.md) for MD, cell relaxation, supported backends and
+measured speed-ups.
 
 ## Quickstart: molecular DFT
 
@@ -128,6 +150,7 @@ Start at the [documentation index](https://github.com/ishikawa-group/ase-calcula
 
 - [Installation and compatibility](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/docs/getting-started.md)
 - [Factory API](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/docs/api.md) and [model selection](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/docs/backends.md)
+- [Batch mode (torch-sim)](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/docs/batch.md): many structures per GPU call
 - [Charge, spin and electric fields](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/docs/molecular.md)
 - [D3 settings](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/docs/dispersion.md) and [Apple Silicon](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/docs/devices.md)
 - [PySCF/GPU4PySCF](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/docs/pyscf.md)

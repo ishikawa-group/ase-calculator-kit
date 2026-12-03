@@ -1,6 +1,6 @@
 """Manual H100 check of SevenNet FlashTP; run only on a scheduled GPU node.
 
-Usage: python tests/tsubame_validation_062_flash.py --output /absolute/temp/flash
+Usage: python tests/gpu/tsubame_validation_062_flash.py --output /absolute/temp/flash
 
 Builds the same 7net-omni model with and without ``enable_flash`` and compares
 energies and forces on a 309-atom Pt/Co icosahedron with an O/OH overlayer,

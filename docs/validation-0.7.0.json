@@ -1,0 +1,4907 @@
+{
+ "release": "0.7.0",
+ "commit": "239f6b4",
+ "script": "tests/gpu/tsubame_validation_070_batch.py",
+ "date": "2026-12-04",
+ "hardware": "TSUBAME4 gpu_h, NVIDIA H100 MIG 3g.47gb",
+ "jobs": {
+  "par": "--backends sevennet,uma,esen,mattersim --flash",
+  "bench": "--benchmark sevennet,uma (256 single points, 64 relaxations)",
+  "neq": "--backends nequip (own process: nequip sets the default dtype to float64)",
+  "orb": "--backends orb (torch-sim 0.6.0)",
+  "mace": "--backends mace (MACE environment)",
+  "planner": "tests/gpu/tsubame_profile_070_batch.py --parts planner"
+ },
+ "runs": {
+  "par": {
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "versions": {
+    "ase-calculator-kit": "0.6.5.dev1",
+    "torch": "2.13.0",
+    "torch-sim-atomistic": "0.6.2",
+    "nvalchemi-toolkit-ops": "0.5.0",
+    "sevenn": "0.13.0",
+    "fairchem-core": "2.24.0",
+    "mattersim": "1.2.5",
+    "nequip": "0.18.0",
+    "torch-dftd": "0.5.3",
+    "ase": "3.28.0",
+    "flashtp-e3nn": "0.1.0",
+    "git_commit": "239f6b4"
+   },
+   "records": [
+    {
+     "backend": "sevennet",
+     "label": "7net-omni matpes_pbe + D3",
+     "kwargs": {
+      "model": "7net-omni",
+      "modal": "matpes_pbe",
+      "dispersion": true
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 1.453722608957264e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 2.7418136596679688e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 1.8812716007232666e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 9.46121312968747e-06,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.001708984375
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 8.344650268554688e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 3.3544045541233913e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 1.0468065738677979e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 1.816079020500183e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 3.094887768284593e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 4.470348358154297e-06
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 4.7497451305389404e-08
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 5.857816809395899e-08,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 3.0994415283203125e-06
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04700646176934242
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04248513653874397
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04164290055632591
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04450862482190132
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03767772391438484
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -137.1781463623047
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 232.86005974096452
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -137.3546600341797
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 201.5887759770001
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -137.29547119140625
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 198.87667011383144
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -137.5094451904297
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 198.38336452473234
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 14.026184618007392,
+     "settings": {
+      "backend": "sevennet",
+      "model": "7net-omni",
+      "modal": "matpes_pbe",
+      "enable_flash": true,
+      "enable_cueq": false,
+      "dispersion": {
+       "xc": "pbe",
+       "damping": "bj",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "ase_load_s": 3.8026850721798837,
+     "batch_singlepoint_s": 1.8521442350465804,
+     "worst": {
+      "energy": 9.46121312968747e-06,
+      "forces": 0.001708984375,
+      "stress": 8.344650268554688e-07
+     },
+     "batch_relax_s": 13.7618700589519,
+     "batch_md_s": 2.862708803033456,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "sevennet",
+     "label": "7net-omni mpa",
+     "kwargs": {
+      "model": "7net-omni",
+      "modal": "mpa"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 4.76837158203125e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 2.384185791015625e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 7.264316082000732e-08
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 9.390024038461539e-06,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.0015869140625
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 6.258487701416016e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 9.685754776000977e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 1.5366822481155396e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 4.1425228118896484e-06
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 3.725290298461914e-08
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 3.1888484954833984e-06
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.041668616235256195
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.047131676226854324
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.040259458124637604
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04309512674808502
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.039986856281757355
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -129.86094665527344
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 232.64639923703749
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -130.02859497070312
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 198.97037630449796
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -129.96969604492188
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 197.15802282826525
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -130.18545532226562
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 196.4887949298632
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 2.7507677630055696,
+     "settings": {
+      "backend": "sevennet",
+      "model": "7net-omni",
+      "modal": "mpa",
+      "enable_flash": true,
+      "enable_cueq": false,
+      "device": "cuda"
+     },
+     "ase_load_s": 2.369227658957243,
+     "batch_singlepoint_s": 0.29285387811250985,
+     "worst": {
+      "energy": 9.390024038461539e-06,
+      "forces": 0.0015869140625,
+      "stress": 6.258487701416016e-07
+     },
+     "batch_relax_s": 10.606056669959798,
+     "batch_md_s": 2.2192448631394655,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "sevennet",
+     "label": "7net-omat",
+     "kwargs": {
+      "model": "7net-omat"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 2.384185791015625e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 2.950429916381836e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 8.288770914077759e-08
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 1.0074713291266025e-05,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.001953125
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 8.046627044677734e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 1.1138617992401123e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 1.7229467630386353e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 9.5367431640625e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 4.6193599700927734e-06
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 4.0046870708465576e-08
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 3.178914388020833e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 2.682209014892578e-06
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04155132547020912
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.044966865330934525
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04174385592341423
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04913540557026863
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03769724816083908
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -118.7200927734375
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 232.77689027451856
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -118.89088439941406
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 199.83987459230258
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -118.83161926269531
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 197.5837339711907
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -119.0457534790039
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 196.76039949166548
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 1.8832258658949286,
+     "settings": {
+      "backend": "sevennet",
+      "model": "7net-omat",
+      "modal": null,
+      "enable_flash": true,
+      "enable_cueq": false,
+      "device": "cuda"
+     },
+     "ase_load_s": 1.6907472908496857,
+     "batch_singlepoint_s": 0.15177914896048605,
+     "worst": {
+      "energy": 1.0074713291266025e-05,
+      "forces": 0.001953125,
+      "stress": 8.046627044677734e-07
+     },
+     "batch_relax_s": 7.4149374649859965,
+     "batch_md_s": 1.7336947720032185,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "uma",
+     "label": "uma-s-1p2p1 omat + D3",
+     "kwargs": {
+      "task": "omat",
+      "dispersion": true
+     },
+     "checks": [
+      {
+       "name": "MOLE split bound to the UMA batch model",
+       "ok": true,
+       "layers": 27
+      },
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 1.5493441196667845e-08,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 5.9604644775390625e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 2.7190149692185583e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 1.9016402435549178e-05,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.00299072265625
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 1.935793471852243e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 6.211506375919384e-08,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 1.7844140529632568e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 6.972507154978658e-09
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 1.7434224108825447e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 1.8045306205749512e-05
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.326312164661586e-07
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 3.545102048955565e-08,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 4.76837158203125e-07
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.041384026408195496
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04081270471215248
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04152824729681015
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04499785229563713
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04780363664031029
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -137.24330139160156
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 231.92188443659055
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -137.41676330566406
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 200.00637740372593
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -137.3564453125
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 197.0730613254434
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -137.56961059570312
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 196.48306675183855
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 12.268338815076277,
+     "settings": {
+      "backend": "uma",
+      "model": "uma-s-1p2p1",
+      "task": "omat",
+      "inference_settings": "batch",
+      "dispersion": {
+       "xc": "pbe",
+       "damping": "bj",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "mole_split_layers": 27,
+     "ase_load_s": 2.752971042878926,
+     "batch_singlepoint_s": 0.5706702130846679,
+     "worst": {
+      "energy": 1.9016402435549178e-05,
+      "forces": 0.00299072265625,
+      "stress": 1.935793471852243e-06
+     },
+     "batch_relax_s": 14.953278136905283,
+     "batch_md_s": 6.118017008062452,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "uma",
+     "label": "uma-s-1p2p1 oc20 + D3(zero)",
+     "kwargs": {
+      "task": "oc20",
+      "dispersion": true,
+      "dispersion_damping": "zero"
+     },
+     "checks": [
+      {
+       "name": "MOLE split bound to the UMA batch model",
+       "ok": true,
+       "layers": 27
+      },
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 3.522512503906228e-08,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 5.7220458984375e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 2.1690046189681844e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 1.1309433085525363e-06,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.000164031982421875
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 9.572616356881558e-08
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 1.684473005525433e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 1.8328428268432617e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 5.970147627167596e-09
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 2.345451317609104e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 1.7523765563964844e-05
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.321261356053427e-07
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 6.07543058824452e-08,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 3.5762786865234375e-07
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04558642953634262
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.049807291477918625
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04365534335374832
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04716018587350845
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03866377845406532
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -125.15483856201172
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 234.51462544799762
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -125.3236083984375
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 200.2968459543454
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -125.26628112792969
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 196.51464339478485
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -125.47103881835938
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 195.44484855828043
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 2.7649632431566715,
+     "settings": {
+      "backend": "uma",
+      "model": "uma-s-1p2p1",
+      "task": "oc20",
+      "inference_settings": "batch",
+      "dispersion": {
+       "xc": "rpbe",
+       "damping": "zero",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "mole_split_layers": 27,
+     "ase_load_s": 2.4997952391859144,
+     "batch_singlepoint_s": 0.5789249581284821,
+     "worst": {
+      "energy": 1.1309433085525363e-06,
+      "forces": 0.000164031982421875,
+      "stress": 2.1690046189681844e-07
+     },
+     "batch_relax_s": 16.412977745989338,
+     "batch_md_s": 5.73138397699222,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "uma",
+     "label": "uma-s-1p2p1 omol",
+     "kwargs": {
+      "task": "omol"
+     },
+     "checks": [
+      {
+       "name": "MOLE split bound to the UMA batch model",
+       "ok": true,
+       "layers": 27
+      },
+      {
+       "name": "singlepoint[0] H2O energy",
+       "ok": true,
+       "dE_per_atom": 3.213891492729696e-05,
+       "tol": 0.00016276041666666666
+      },
+      {
+       "name": "singlepoint[0] H2O forces",
+       "ok": true,
+       "dF": 3.650784492492676e-07
+      },
+      {
+       "name": "singlepoint[1] HO energy",
+       "ok": true,
+       "dE_per_atom": 1.8649898265721276e-05,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[1] HO forces",
+       "ok": true,
+       "dF": 1.7881393432617188e-07
+      },
+      {
+       "name": "singlepoint[2] HO energy",
+       "ok": true,
+       "dE_per_atom": 2.5272266839238e-05,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[2] HO forces",
+       "ok": true,
+       "dF": 4.76837158203125e-07
+      },
+      {
+       "name": "singlepoint[3] H4N energy",
+       "ok": true,
+       "dE_per_atom": 5.449324453365989e-06,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] H4N forces",
+       "ok": true,
+       "dF": 2.0638108253479004e-06
+      },
+      {
+       "name": "singlepoint[4] O2 energy",
+       "ok": true,
+       "dE_per_atom": 2.5278088742197724e-05,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[4] O2 forces",
+       "ok": true,
+       "dF": 7.152557373046875e-07
+      },
+      {
+       "name": "singlepoint[5] CH4 energy",
+       "ok": true,
+       "dE_per_atom": 6.895446085763979e-06,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[5] CH4 forces",
+       "ok": true,
+       "dF": 1.1920928955078125e-06
+      },
+      {
+       "name": "relax[0] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.043840669095516205
+      },
+      {
+       "name": "relax[1] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03246472403407097
+      },
+      {
+       "name": "relax[2] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.002084632869809866
+      },
+      {
+       "name": "relax[3] H4N converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] H4N ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.02211477793753147
+      },
+      {
+       "name": "relax[4] O2 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] O2 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.019860081374645233
+      },
+      {
+       "name": "relax[5] CH4 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[5] CH4 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03136741369962692
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -2079.830810546875
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 131.76328590546234
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -2062.67919921875
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 1033.3636735770208
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -2061.015380859375
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 884.7912089454016
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -1546.2945556640625
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 1357.907686301574
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 2.9561286990065128,
+     "settings": {
+      "backend": "uma",
+      "model": "uma-s-1p2p1",
+      "task": "omol",
+      "inference_settings": "batch",
+      "device": "cuda"
+     },
+     "mole_split_layers": 27,
+     "ase_load_s": 2.4439459319692105,
+     "batch_singlepoint_s": 0.3330333698540926,
+     "worst": {
+      "energy": 3.213891492729696e-05,
+      "forces": 2.0638108253479004e-06,
+      "stress": 0.0
+     },
+     "batch_relax_s": 3.3332571538630873,
+     "batch_md_s": 3.168812588090077,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "esen",
+     "label": "esen-sm-conserving-all-omol",
+     "kwargs": {},
+     "checks": [
+      {
+       "name": "singlepoint[0] H2O energy",
+       "ok": true,
+       "dE_per_atom": 3.719614793832685e-05,
+       "tol": 0.00016276041666666666
+      },
+      {
+       "name": "singlepoint[0] H2O forces",
+       "ok": true,
+       "dF": 2.980232238769531e-07
+      },
+      {
+       "name": "singlepoint[1] HO energy",
+       "ok": true,
+       "dE_per_atom": 1.4856344478175743e-05,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[1] HO forces",
+       "ok": true,
+       "dF": 6.556510925292969e-07
+      },
+      {
+       "name": "singlepoint[2] HO energy",
+       "ok": true,
+       "dE_per_atom": 4.499942861002637e-06,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[2] HO forces",
+       "ok": true,
+       "dF": 7.152557373046875e-07
+      },
+      {
+       "name": "singlepoint[3] H4N energy",
+       "ok": true,
+       "dE_per_atom": 7.033958127067308e-06,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] H4N forces",
+       "ok": true,
+       "dF": 4.783272743225098e-06
+      },
+      {
+       "name": "singlepoint[4] O2 energy",
+       "ok": true,
+       "dE_per_atom": 2.9385040988927358e-05,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[4] O2 forces",
+       "ok": true,
+       "dF": 1.1920928955078125e-06
+      },
+      {
+       "name": "singlepoint[5] CH4 energy",
+       "ok": true,
+       "dE_per_atom": 9.282160681323148e-06,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[5] CH4 forces",
+       "ok": true,
+       "dF": 1.3671815395355225e-06
+      },
+      {
+       "name": "relax[0] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04375137388706207
+      },
+      {
+       "name": "relax[1] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03367757052183151
+      },
+      {
+       "name": "relax[2] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.009156877174973488
+      },
+      {
+       "name": "relax[3] H4N converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] H4N ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.024843966588377953
+      },
+      {
+       "name": "relax[4] O2 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] O2 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.02345125935971737
+      },
+      {
+       "name": "relax[5] CH4 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[5] CH4 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.031466707587242126
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -2079.83056640625
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 131.5598169800204
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -2062.697998046875
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 1094.3024035717121
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -2060.991455078125
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 835.4267378693015
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -1546.8455810546875
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 1922.973353707771
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 0.7904751249589026,
+     "settings": {
+      "backend": "esen",
+      "model": "esen-sm-conserving-all-omol",
+      "task": "omol",
+      "inference_settings": "batch",
+      "device": "cuda"
+     },
+     "mole_split_layers": 0,
+     "ase_load_s": 0.5647389811929315,
+     "batch_singlepoint_s": 0.1879122529644519,
+     "worst": {
+      "energy": 3.719614793832685e-05,
+      "forces": 4.783272743225098e-06,
+      "stress": 0.0
+     },
+     "batch_relax_s": 2.5733572808094323,
+     "batch_md_s": 2.1392091310117394,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "mattersim",
+     "label": "MatterSim 1M + D3",
+     "kwargs": {
+      "model": "1M",
+      "dispersion": true
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 4.76837158203125e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 5.543231964111328e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 2.2724270820617676e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 1.5650040064102564e-06,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.00042724609375
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 2.86102294921875e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 2.384185791015625e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 2.5406479835510254e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 2.307751856278628e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 1.5676021575927734e-05
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.0151416063308716e-07
+      },
+      {
+       "name": "molecule refused by batch, computed by ASE",
+       "ok": true,
+       "ase_energy": -14.081294059753418
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04908100143074989
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04421944543719292
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.049379244446754456
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -148.40289306640625
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 232.27434176540737
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -148.58663940429688
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 203.2502800791336
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -148.52450561523438
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 200.3731418300178
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -148.74179077148438
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 200.09512517930054
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 1.5384496040642262,
+     "settings": {
+      "backend": "mattersim",
+      "model": "1M",
+      "load_path": null,
+      "dispersion": {
+       "xc": "pbe",
+       "damping": "bj",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "ase_load_s": 0.09110846486873925,
+     "batch_singlepoint_s": 0.7114838918205351,
+     "worst": {
+      "energy": 1.5650040064102564e-06,
+      "forces": 0.00042724609375,
+      "stress": 2.86102294921875e-06
+     },
+     "batch_relax_s": 8.310130108846352,
+     "batch_md_s": 1.928295677062124,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "mattersim",
+     "label": "MatterSim 5M",
+     "kwargs": {
+      "model": "5M"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 4.649162292480469e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 2.3283064365386963e-08
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 7.825020032051282e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.00042724609375
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 2.1457672119140625e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 2.384185791015625e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 3.822147846221924e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 4.0512531995773315e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 1.5228986740112305e-05
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 8.568167686462402e-08
+      },
+      {
+       "name": "molecule refused by batch, computed by ASE",
+       "ok": true,
+       "ase_energy": -14.117517471313477
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.049402784556150436
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03887384012341499
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.047650713473558426
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -129.92897033691406
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 233.8517991436184
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -130.08984375
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 199.09164763050782
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -130.0359344482422
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 196.8713400596641
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -130.24656677246094
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 195.88210062356387
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 0.8854294281918555,
+     "settings": {
+      "backend": "mattersim",
+      "model": "5M",
+      "load_path": "MatterSim-v1.0.0-5M.pth",
+      "device": "cuda"
+     },
+     "ase_load_s": 0.16019149194471538,
+     "batch_singlepoint_s": 0.10919509385712445,
+     "worst": {
+      "energy": 7.825020032051282e-07,
+      "forces": 0.00042724609375,
+      "stress": 2.1457672119140625e-06
+     },
+     "batch_relax_s": 2.0985697149299085,
+     "batch_md_s": 1.4160564769990742,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "sevennet",
+     "label": "FlashTP auto",
+     "checks": [
+      {
+       "name": "ASE auto uses FlashTP",
+       "ok": true
+      },
+      {
+       "name": "ASE enable_flash=False does not",
+       "ok": true
+      },
+      {
+       "name": "batch auto uses FlashTP",
+       "ok": true
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [0] energy",
+       "ok": true,
+       "dE_per_atom": 2.384185791015625e-07
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [0] forces",
+       "ok": true,
+       "dF": 2.6226043701171875e-06
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [1] energy",
+       "ok": true,
+       "dE_per_atom": 9.096585787259615e-06
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [1] forces",
+       "ok": true,
+       "dF": 0.00177001953125
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [2] energy",
+       "ok": true,
+       "dE_per_atom": 4.76837158203125e-07
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [2] forces",
+       "ok": true,
+       "dF": 1.125037670135498e-06
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [3] energy",
+       "ok": true,
+       "dE_per_atom": 4.76837158203125e-07
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [3] forces",
+       "ok": true,
+       "dF": 4.589557647705078e-06
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [4] energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [4] forces",
+       "ok": true,
+       "dF": 2.950429916381836e-06
+      }
+     ],
+     "failures": [],
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    }
+   ],
+   "errors": []
+  },
+  "bench": {
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "versions": {
+    "ase-calculator-kit": "0.6.5.dev1",
+    "torch": "2.13.0",
+    "torch-sim-atomistic": "0.6.2",
+    "nvalchemi-toolkit-ops": "0.5.0",
+    "sevenn": "0.13.0",
+    "fairchem-core": "2.24.0",
+    "mattersim": "1.2.5",
+    "nequip": "0.18.0",
+    "torch-dftd": "0.5.3",
+    "ase": "3.28.0",
+    "flashtp-e3nn": "0.1.0",
+    "git_commit": "239f6b4"
+   },
+   "records": [
+    {
+     "backend": "sevennet",
+     "label": "benchmark {'model': '7net-omni', 'modal': 'matpes_pbe', 'dispersion': True}",
+     "checks": [
+      {
+       "name": "ASE side warm: no recompilation or fallback while timed",
+       "ok": true
+      },
+      {
+       "name": "benchmark relaxations converged",
+       "ok": true
+      }
+     ],
+     "failures": [],
+     "ase_mode_log_warmup": [],
+     "batch_singlepoint_first_call_s": 2.273869853001088,
+     "batch_plans": {
+      "((True, True, False), 0.7)": {
+       "limit": 80421.41136183355,
+       "rep_metric": 2967.328156228463,
+       "complete": false,
+       "stop": "input",
+       "budget": 34222256947.199997,
+       "covered": 133427.0379507409,
+       "used_at_covered": 7476346880.0,
+       "measured": [
+        [
+         1,
+         1.8918993284975443e-05,
+         230686720.0,
+         2967.328156228463
+        ],
+        [
+         2,
+         9.260600937274922e-06,
+         387973120.0,
+         5922.080882693885
+        ],
+        [
+         4,
+         4.723807025305179e-06,
+         687865856.0,
+         11780.998319442802
+        ],
+        [
+         8,
+         2.9085929115380804e-06,
+         1308622848.0,
+         23340.635815346373
+        ],
+        [
+         16,
+         2.207114754186472e-06,
+         2445279232.0,
+         44508.06109277846
+        ],
+        [
+         32,
+         1.9904965836849615e-06,
+         4605345792.0,
+         80413.37002483108
+        ],
+        [
+         64,
+         2.0525853225784565e-06,
+         7476346880.0,
+         133427.0379507409
+        ]
+       ]
+      }
+     },
+     "ase_singlepoint_s": 13.853386756032705,
+     "ase_mode_log_timed": [],
+     "batch_singlepoint_s": 1.313219150993973,
+     "n_singlepoint": 256,
+     "ase_relax_s": 224.9485630490817,
+     "ase_relax_steps_mean": 69.0,
+     "batch_relax_s": 33.21372573124245,
+     "n_relax": 64,
+     "batch_relax_converged": 64,
+     "speedup_singlepoint": 10.549181182399833,
+     "speedup_singlepoint_first_call": 6.092427294266114,
+     "speedup_relax": 6.772759095721807,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "uma",
+     "label": "benchmark {'task': 'omat', 'dispersion': True}",
+     "checks": [
+      {
+       "name": "ASE side warm: no recompilation or fallback while timed",
+       "ok": true
+      },
+      {
+       "name": "benchmark relaxations converged",
+       "ok": true
+      }
+     ],
+     "failures": [],
+     "ase_mode_log_warmup": [
+      "UMA Nitro cannot serve this request: Compositions differ from merged model.",
+      "Now running with nitro=False, execution_mode='umas_fast_gpu' (TF32).",
+      "Model is being compiled. This might take a while the first time.",
+      "The UMA fast path (merge_mole + compile) is only available for fixed composition, task, charge, and spin. This is optimized for MD applications. Falling back to a less optimized version for subsequent evaluations. Reason: 'Compositions differ from merged model'.\nUse inference_settings='batch' for heterogeneous batched evaluations.",
+      "Now running with merge_mole=False, compile=False, execution_mode='general' (TF32)."
+     ],
+     "batch_singlepoint_first_call_s": 4.72680161613971,
+     "batch_plans": {
+      "((True, True, False), 0.7)": {
+       "limit": 2370.237,
+       "rep_metric": 38.0,
+       "complete": false,
+       "stop": "input",
+       "budget": 33216672563.199997,
+       "covered": 2370.0,
+       "used_at_covered": 7822376960.0,
+       "measured": [
+        [
+         1,
+         0.0023357244208455086,
+         1285554176.0,
+         38.0
+        ],
+        [
+         2,
+         0.0012317828307124344,
+         240501248.0,
+         76.0
+        ],
+        [
+         4,
+         0.0006664178677295384,
+         543162368.0,
+         152.0
+        ],
+        [
+         8,
+         0.0004588523787740422,
+         1052770304.0,
+         304.0
+        ],
+        [
+         16,
+         0.00040125671703687037,
+         2095054848.0,
+         608.0
+        ],
+        [
+         32,
+         0.0003734170026482867,
+         4093640704.0,
+         1216.0
+        ],
+        [
+         64,
+         0.00034946022984710197,
+         7822376960.0,
+         2370.0
+        ]
+       ]
+      }
+     },
+     "ase_singlepoint_s": 19.41225176397711,
+     "ase_mode_log_timed": [],
+     "batch_singlepoint_s": 3.5135227967984974,
+     "n_singlepoint": 256,
+     "ase_relax_s": 388.2380641279742,
+     "ase_relax_steps_mean": 83.625,
+     "batch_relax_s": 108.09137484710664,
+     "n_relax": 64,
+     "batch_relax_converged": 64,
+     "speedup_singlepoint": 5.525010904060577,
+     "speedup_singlepoint_first_call": 4.10684715383311,
+     "speedup_relax": 3.591758035061819,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    }
+   ],
+   "errors": []
+  },
+  "neq": {
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "versions": {
+    "ase-calculator-kit": "0.6.5.dev1",
+    "torch": "2.13.0",
+    "torch-sim-atomistic": "0.6.2",
+    "nvalchemi-toolkit-ops": "0.5.0",
+    "sevenn": "0.13.0",
+    "fairchem-core": "2.24.0",
+    "mattersim": "1.2.5",
+    "nequip": "0.18.0",
+    "torch-dftd": "0.5.3",
+    "ase": "3.28.0",
+    "flashtp-e3nn": "0.1.0",
+    "git_commit": "239f6b4"
+   },
+   "records": [
+    {
+     "backend": "nequip",
+     "label": "NequIP OAM-L + D3",
+     "kwargs": {
+      "model": "L",
+      "dispersion": true
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 2.7157128990040746e-08,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 2.6181078189302376e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 2.814793673699967e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 2.15810930425365e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 6.730892425821366e-05
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 3.1484470409265386e-08
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 1.045001813970714e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 3.708950746458828e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 9.781235859457338e-09
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 1.7186260148349675e-07,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 1.101435610825069e-06
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.0206378943389272e-08
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 0.0
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04175570011216726
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 0.0
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.032317876649049684
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04033974786858024
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.045944075598494394
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.016740420458484475
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -148.53264899175008
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 207.14082230612885
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -148.38085863373072
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 211.06629959336306
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -148.51728886636974
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 171.129775450164
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -148.58214452514846
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 236.8581516038065
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 14.734294094145298,
+     "settings": {
+      "backend": "nequip",
+      "model": "L",
+      "model_path": null,
+      "allow_tf32": false,
+      "dispersion": {
+       "xc": "pbe",
+       "damping": "bj",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "ase_load_s": 0.88240288477391,
+     "batch_singlepoint_s": 1.5804340681061149,
+     "worst": {
+      "energy": 2.15810930425365e-07,
+      "forces": 6.730892425821366e-05,
+      "stress": 2.814793673699967e-07
+     },
+     "batch_relax_s": 19.76600668998435,
+     "batch_md_s": 6.082595918793231,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float64"
+     }
+    }
+   ],
+   "errors": []
+  },
+  "orb": {
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "versions": {
+    "ase-calculator-kit": "0.6.5.dev1",
+    "torch": "2.15.0",
+    "torch-sim-atomistic": "0.6.0",
+    "nvalchemi-toolkit-ops": "0.3.1",
+    "orb-models": "0.7.0",
+    "ase": "3.28.0",
+    "git_commit": "239f6b4"
+   },
+   "records": [
+    {
+     "backend": "orb",
+     "label": "OrbMol-v2",
+     "kwargs": {
+      "model": "orbmol-v2"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] H2O energy",
+       "ok": true,
+       "dE_per_atom": 4.180272420247396e-05,
+       "tol": 0.00016276041666666666
+      },
+      {
+       "name": "singlepoint[0] H2O forces",
+       "ok": true,
+       "dF": 0.0003987550735473633
+      },
+      {
+       "name": "singlepoint[1] HO energy",
+       "ok": true,
+       "dE_per_atom": 0.00010758638381958008,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[1] HO forces",
+       "ok": true,
+       "dF": 0.00037670135498046875
+      },
+      {
+       "name": "singlepoint[2] HO energy",
+       "ok": true,
+       "dE_per_atom": 5.0067901611328125e-05,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[2] HO forces",
+       "ok": true,
+       "dF": 0.00020015239715576172
+      },
+      {
+       "name": "singlepoint[3] H4N energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] H4N forces",
+       "ok": true,
+       "dF": 0.0004398822784423828
+      },
+      {
+       "name": "singlepoint[4] O2 energy",
+       "ok": true,
+       "dE_per_atom": 7.653236389160156e-05,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[4] O2 forces",
+       "ok": true,
+       "dF": 0.0009133815765380859
+      },
+      {
+       "name": "singlepoint[5] CH4 energy",
+       "ok": true,
+       "dE_per_atom": 1.1920928955078126e-08,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[5] CH4 forces",
+       "ok": true,
+       "dF": 2.726912498474121e-06
+      },
+      {
+       "name": "relax[0] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04260027036070824
+      },
+      {
+       "name": "relax[1] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03126458078622818
+      },
+      {
+       "name": "relax[2] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.002535215811803937
+      },
+      {
+       "name": "relax[3] H4N converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] H4N ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.023683302104473114
+      },
+      {
+       "name": "relax[4] O2 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] O2 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.02812678925693035
+      },
+      {
+       "name": "relax[5] CH4 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[5] CH4 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03198373690247536
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -2079.830483675003
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 131.19177408100077
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -2062.6813391447067
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 1043.1307001966982
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -2061.0251796245575
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 901.2606294724661
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -1546.2500686645508
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 1423.3610526465982
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 9.942704875022173,
+     "settings": {
+      "backend": "orb",
+      "model": "orbmol-v2",
+      "precision": "float32-high",
+      "device": "cuda"
+     },
+     "ase_load_s": 0.5688273732084781,
+     "batch_singlepoint_s": 29.573993333848193,
+     "worst": {
+      "energy": 0.00010758638381958008,
+      "forces": 0.0009133815765380859,
+      "stress": 0.0
+     },
+     "batch_relax_s": 16.37695353780873,
+     "batch_md_s": 7.0638263379223645,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    }
+   ],
+   "errors": []
+  },
+  "mace": {
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "versions": {
+    "ase-calculator-kit": "0.6.5.dev1",
+    "torch": "2.15.0",
+    "torch-sim-atomistic": "0.6.2",
+    "nvalchemi-toolkit-ops": "0.5.0",
+    "mace-torch": "0.3.16",
+    "torch-dftd": "0.5.3",
+    "ase": "3.28.0",
+    "git_commit": "239f6b4"
+   },
+   "records": [
+    {
+     "backend": "mace",
+     "label": "MACE-MH-1 omat_pbe + D3",
+     "kwargs": {
+      "model": "mh-1",
+      "dispersion": true
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 8.881784197001252e-16,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 8.521601890798536e-08
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 2.5331974030928794e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 8.476057007264433e-10,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 1.1920950271360198e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress vs finite difference (ASE disagrees)",
+       "ok": true,
+       "dS_batch_vs_ase": 0.3531374238619455,
+       "dS_batch_vs_fd": 2.7706935297744373e-06,
+       "dS_ase_vs_fd": 0.35313465316841575
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 4.440892098500626e-16,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 2.006709078072877e-08
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 6.030347770072907e-09
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 7.91282861456466e-09,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 2.193264711479459e-07
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.4901161292726894e-08
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 0.0
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04178829725084228
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 0.0
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.044205756334507046
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.041911150728541194
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.048899836506945724
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.045975092739610875
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -137.25331785953873
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 206.82996389186775
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -137.10054950261204
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 210.63399426464184
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -137.2366507847728
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 170.79168891568213
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -137.30266253719404
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 236.5817997012974
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 11.944639961933717,
+     "settings": {
+      "backend": "mace",
+      "model": "mh-1",
+      "head": "omat_pbe",
+      "default_dtype": "float64",
+      "accelerator": "none",
+      "dispersion": {
+       "xc": "pbe",
+       "damping": "bj",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "ase_load_s": 0.3484879389870912,
+     "batch_singlepoint_s": 5.319128572940826,
+     "worst": {
+      "energy": 7.91282861456466e-09,
+      "forces": 2.193264711479459e-07,
+      "stress": 2.5331974030928794e-07
+     },
+     "batch_relax_s": 6.887391668045893,
+     "batch_md_s": 3.6363672469742596,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "mace",
+     "label": "MACE-OMOL-0",
+     "kwargs": {
+      "model": "omol-0"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] H2O energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.00016276041666666666
+      },
+      {
+       "name": "singlepoint[0] H2O forces",
+       "ok": true,
+       "dF": 9.43689570931383e-16
+      },
+      {
+       "name": "singlepoint[1] HO energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[1] HO forces",
+       "ok": true,
+       "dF": 8.881784197001252e-16
+      },
+      {
+       "name": "singlepoint[2] HO energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[2] HO forces",
+       "ok": true,
+       "dF": 1.1102230246251565e-16
+      },
+      {
+       "name": "singlepoint[3] H4N energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] H4N forces",
+       "ok": true,
+       "dF": 4.440892098500626e-15
+      },
+      {
+       "name": "singlepoint[4] O2 energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[4] O2 forces",
+       "ok": true,
+       "dF": 5.329070518200751e-15
+      },
+      {
+       "name": "singlepoint[5] CH4 energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[5] CH4 forces",
+       "ok": true,
+       "dF": 3.3306690738754696e-16
+      },
+      {
+       "name": "relax[0] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.043715364035298965
+      },
+      {
+       "name": "relax[1] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.030787855866248236
+      },
+      {
+       "name": "relax[2] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0033323083307160244
+      },
+      {
+       "name": "relax[3] H4N converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] H4N ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03918923440808287
+      },
+      {
+       "name": "relax[4] O2 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] O2 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.02035620342995381
+      },
+      {
+       "name": "relax[5] CH4 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[5] CH4 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0308405864398963
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -2079.850450925852
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 346.44811874310744
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -2062.802296719408
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 404.73354374141917
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -2061.0226541440456
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 225.36625375868346
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -1545.7274269556324
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 814.5816870377539
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 1.9636919610202312,
+     "settings": {
+      "backend": "mace",
+      "model": "omol-0",
+      "head": "omol",
+      "default_dtype": "float64",
+      "accelerator": "none",
+      "device": "cuda"
+     },
+     "ase_load_s": 0.27286225208081305,
+     "batch_singlepoint_s": 0.6573257648851722,
+     "worst": {
+      "energy": 0.0,
+      "forces": 5.329070518200751e-15,
+      "stress": 0.0
+     },
+     "batch_relax_s": 6.159836211940274,
+     "batch_md_s": 6.922056613955647,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "mace",
+     "label": "MACE-POLAR-1",
+     "kwargs": {
+      "model": "polar-1-m"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] H2O energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.00016276041666666666
+      },
+      {
+       "name": "singlepoint[0] H2O forces",
+       "ok": true,
+       "dF": 1.6485771081597989e-13
+      },
+      {
+       "name": "singlepoint[1] HO energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[1] HO forces",
+       "ok": true,
+       "dF": 4.2173729786210146e-14
+      },
+      {
+       "name": "singlepoint[2] HO energy",
+       "ok": true,
+       "dE_per_atom": 2.2737367544323206e-13,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[2] HO forces",
+       "ok": true,
+       "dF": 2.9726221484338566e-14
+      },
+      {
+       "name": "singlepoint[3] H4N energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[3] H4N forces",
+       "ok": true,
+       "dF": 9.01057006785777e-13
+      },
+      {
+       "name": "singlepoint[4] O2 energy",
+       "ok": true,
+       "dE_per_atom": 2.2737367544323206e-13,
+       "tol": 0.000244140625
+      },
+      {
+       "name": "singlepoint[4] O2 forces",
+       "ok": true,
+       "dF": 8.304468224196171e-14
+      },
+      {
+       "name": "singlepoint[5] CH4 energy",
+       "ok": true,
+       "dE_per_atom": 0.0,
+       "tol": 0.0001
+      },
+      {
+       "name": "singlepoint[5] CH4 forces",
+       "ok": true,
+       "dF": 7.915890165577366e-14
+      },
+      {
+       "name": "relax[0] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04366926782933983
+      },
+      {
+       "name": "relax[1] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03348301592903873
+      },
+      {
+       "name": "relax[2] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.011772386819929285
+      },
+      {
+       "name": "relax[3] H4N converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] H4N ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.022225364457897488
+      },
+      {
+       "name": "relax[4] O2 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] O2 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.026302324478563528
+      },
+      {
+       "name": "relax[5] CH4 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[5] CH4 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03099976775695187
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -2079.758617828959
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 365.42294099766684
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -2062.739139317526
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 336.47416147333564
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -2061.0700570653885
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 478.1411851844855
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -1545.9911892218165
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 1079.3905093559447
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 0.372395389014855,
+     "settings": {
+      "backend": "mace",
+      "model": "polar-1-m",
+      "head": null,
+      "default_dtype": "float64",
+      "accelerator": "none",
+      "device": "cuda"
+     },
+     "ase_load_s": 0.1891706339083612,
+     "batch_singlepoint_s": 0.7372575190383941,
+     "worst": {
+      "energy": 2.2737367544323206e-13,
+      "forces": 9.01057006785777e-13,
+      "stress": 0.0
+     },
+     "batch_relax_s": 4.283871242078021,
+     "batch_md_s": 3.7711529969237745,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    }
+   ],
+   "errors": []
+  }
+ },
+ "profile": {
+  "planner": {
+   "commit": "239f6b4",
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "free_gib_at_start": 46.0821533203125,
+   "records": [
+    {
+     "backend": "sevennet",
+     "kwargs": {
+      "model": "7net-omni",
+      "modal": "matpes_pbe",
+      "dispersion": true
+     },
+     "load_s": 7.616303424816579,
+     "singlepoint_first_call_s": 2.34997452609241,
+     "plans_after_first_call": {
+      "((True, True, False), 0.7)": {
+       "limit": 80421.41136183355,
+       "rep_metric": 2967.328156228463,
+       "complete": false,
+       "stop": "input",
+       "budget": 34552558387.2,
+       "covered": 133427.0379507409,
+       "used_at_covered": 7499415552.0,
+       "measured": [
+        [
+         1,
+         1.5715419630518933e-05,
+         555745280.0,
+         2967.328156228463
+        ],
+        [
+         2,
+         7.431327810461975e-06,
+         406847488.0,
+         5922.080882693885
+        ],
+        [
+         4,
+         3.851254098901228e-06,
+         715128832.0,
+         11780.998319442802
+        ],
+        [
+         8,
+         2.5669595809427977e-06,
+         1323302912.0,
+         23340.635815346373
+        ],
+        [
+         16,
+         2.0675570826091267e-06,
+         2451570688.0,
+         44508.06109277846
+        ],
+        [
+         32,
+         1.9033022719969505e-06,
+         4502585344.0,
+         80413.37002483108
+        ],
+        [
+         64,
+         1.9889282465499263e-06,
+         7499415552.0,
+         133427.0379507409
+        ]
+       ]
+      }
+     },
+     "singlepoint_repeat_ms_per_structure": 4.198675906081917,
+     "singlepoint_one_batch_ms_per_structure": 3.9929103786562337,
+     "planned_vs_one_batch_max_abs_dE": 0.0001220703125,
+     "relax_s": 29.334726722911,
+     "relax_converged": 64,
+     "plans_after_relax": {
+      "((True, True, False), 0.7)": {
+       "limit": 331618.6208130938,
+       "rep_metric": 2967.328156228463,
+       "complete": true,
+       "stop": "next size over the memory cap",
+       "budget": 34302997299.199997,
+       "covered": 331585.4622668671,
+       "used_at_covered": 17903386624.0,
+       "measured": [
+        [
+         1,
+         1.5715419630518933e-05,
+         555745280.0,
+         2967.328156228463
+        ],
+        [
+         2,
+         7.431327810461975e-06,
+         406847488.0,
+         5922.080882693885
+        ],
+        [
+         4,
+         3.851254098901228e-06,
+         715128832.0,
+         11780.998319442802
+        ],
+        [
+         8,
+         2.5669595809427977e-06,
+         1323302912.0,
+         23340.635815346373
+        ],
+        [
+         16,
+         2.0675570826091267e-06,
+         2451570688.0,
+         44508.06109277846
+        ],
+        [
+         32,
+         1.9033022719969505e-06,
+         4502585344.0,
+         80413.37002483108
+        ],
+        [
+         64,
+         1.9889282465499263e-06,
+         7499415552.0,
+         133427.0379507409
+        ],
+        [
+         128,
+         1.8619855063933535e-06,
+         17903386624.0,
+         331585.4622668671
+        ]
+       ]
+      }
+     },
+     "md_s": 3.3098362027667463,
+     "md_finite": true
+    },
+    {
+     "backend": "uma",
+     "kwargs": {
+      "task": "omat"
+     },
+     "load_s": 9.362492045853287,
+     "singlepoint_first_call_s": 3.8974387771449983,
+     "plans_after_first_call": {
+      "((True, True, False), 0.7)": {
+       "limit": 2370.237,
+       "rep_metric": 38.0,
+       "complete": false,
+       "stop": "input",
+       "budget": 34385205657.6,
+       "covered": 2370.0,
+       "used_at_covered": 7801405440.0,
+       "measured": [
+        [
+         1,
+         0.0015285994710498734,
+         1308622848.0,
+         38.0
+        ],
+        [
+         2,
+         0.0007960874599551684,
+         240501248.0,
+         76.0
+        ],
+        [
+         4,
+         0.0004761525013140942,
+         541065216.0,
+         152.0
+        ],
+        [
+         8,
+         0.0003981803203810398,
+         1040187392.0,
+         304.0
+        ],
+        [
+         16,
+         0.0003670862620071459,
+         2078277632.0,
+         608.0
+        ],
+        [
+         32,
+         0.00034754702708022177,
+         4072669184.0,
+         1216.0
+        ],
+        [
+         64,
+         0.00033644295428923607,
+         7801405440.0,
+         2370.0
+        ]
+       ]
+      }
+     },
+     "singlepoint_repeat_ms_per_structure": 12.878814981377218,
+     "singlepoint_one_batch_ms_per_structure": 12.950749891388114,
+     "planned_vs_one_batch_max_abs_dE": 0.000152587890625,
+     "relax_s": 78.32077872473747,
+     "relax_converged": 64,
+     "plans_after_relax": {
+      "((True, True, False), 0.7)": {
+       "limit": 2370.237,
+       "rep_metric": 38.0,
+       "complete": false,
+       "stop": "input",
+       "budget": 33554314035.199997,
+       "covered": 4864.0,
+       "used_at_covered": 10160701440.0,
+       "measured": [
+        [
+         1,
+         0.0015285994710498734,
+         1308622848.0,
+         38.0
+        ],
+        [
+         2,
+         0.0007960874599551684,
+         240501248.0,
+         76.0
+        ],
+        [
+         4,
+         0.0004761525013140942,
+         541065216.0,
+         152.0
+        ],
+        [
+         8,
+         0.0003981803203810398,
+         1040187392.0,
+         304.0
+        ],
+        [
+         16,
+         0.0003670862620071459,
+         2078277632.0,
+         608.0
+        ],
+        [
+         32,
+         0.00034754702708022177,
+         4072669184.0,
+         1216.0
+        ],
+        [
+         64,
+         0.00033644295428923607,
+         7801405440.0,
+         2370.0
+        ],
+        [
+         128,
+         0.0003371767872178336,
+         10160701440.0,
+         4864.0
+        ]
+       ]
+      }
+     },
+     "md_s": 8.774374828208238,
+     "md_finite": true
+    }
+   ]
+  },
+  "mole": {
+   "commit": "adac0d7",
+   "script": "tests/tsubame_profile_070_planner.py (merged into tests/gpu/tsubame_profile_070_batch.py --parts mole afterwards)",
+   "record": {
+    "split_layers": 27,
+    "mole_layers": 27,
+    "sizes": {
+     "1": {
+      "n_atoms": 37,
+      "calls_split": 51,
+      "calls_fallback": 0,
+      "split_ms_per_structure": 69.31644002906978,
+      "split_peak_gib": 1.2432646751403809,
+      "upstream_ms_per_structure": 67.53271305933595,
+      "upstream_peak_gib": 1.2432646751403809,
+      "max_abs_d_energy": 1.52587890625e-05,
+      "upstream_rerun_max_abs_d_energy": 0.0,
+      "max_abs_d_forces": 2.86102294921875e-06,
+      "upstream_rerun_max_abs_d_forces": 9.5367431640625e-07,
+      "max_abs_d_stress": 1.1175870895385742e-08,
+      "upstream_rerun_max_abs_d_stress": 7.872586138546467e-09,
+      "split_no_checkpoint_ms_per_structure": 49.803986912593246,
+      "split_no_checkpoint_peak_gib": 1.4689412117004395
+     },
+     "8": {
+      "n_atoms": 300,
+      "calls_split": 51,
+      "calls_fallback": 0,
+      "split_ms_per_structure": 15.32322826096788,
+      "split_peak_gib": 1.9628429412841797,
+      "upstream_ms_per_structure": 17.856998252682388,
+      "upstream_peak_gib": 1.9628429412841797,
+      "max_abs_d_energy": 3.24249267578125e-05,
+      "upstream_rerun_max_abs_d_energy": 1.52587890625e-05,
+      "max_abs_d_forces": 9.1552734375e-05,
+      "upstream_rerun_max_abs_d_forces": 9.1552734375e-05,
+      "max_abs_d_stress": 8.135102689266205e-07,
+      "upstream_rerun_max_abs_d_stress": 9.350478649139404e-07,
+      "split_no_checkpoint_ms_per_structure": 11.533938639331609,
+      "split_no_checkpoint_peak_gib": 3.940755844116211
+     },
+     "16": {
+      "n_atoms": 600,
+      "calls_split": 51,
+      "calls_fallback": 0,
+      "split_ms_per_structure": 13.952409819466993,
+      "split_peak_gib": 2.804344654083252,
+      "upstream_ms_per_structure": 19.392842310480773,
+      "upstream_peak_gib": 2.804344654083252,
+      "max_abs_d_energy": 3.0517578125e-05,
+      "upstream_rerun_max_abs_d_energy": 4.57763671875e-05,
+      "max_abs_d_forces": 0.0012054443359375,
+      "upstream_rerun_max_abs_d_forces": 0.000213623046875,
+      "max_abs_d_stress": 4.414469003677368e-07,
+      "upstream_rerun_max_abs_d_stress": 5.443580448627472e-07,
+      "split_no_checkpoint_ms_per_structure": 10.256858251523226,
+      "split_no_checkpoint_peak_gib": 6.832656383514404
+     },
+     "32": {
+      "n_atoms": 1200,
+      "calls_split": 51,
+      "calls_fallback": 0,
+      "split_ms_per_structure": 13.101919183100108,
+      "split_peak_gib": 4.456039905548096,
+      "upstream_ms_per_structure": 24.042729099164717,
+      "upstream_peak_gib": 4.456039905548096,
+      "max_abs_d_energy": 3.0517578125e-05,
+      "upstream_rerun_max_abs_d_energy": 1.52587890625e-05,
+      "max_abs_d_forces": 0.00054931640625,
+      "upstream_rerun_max_abs_d_forces": 0.00048828125,
+      "max_abs_d_stress": 5.718320608139038e-07,
+      "upstream_rerun_max_abs_d_stress": 4.917383193969727e-07,
+      "split_no_checkpoint_ms_per_structure": 9.529254348308314,
+      "split_no_checkpoint_peak_gib": 12.506992816925049
+     },
+     "64": {
+      "n_atoms": 2400,
+      "calls_split": 51,
+      "calls_fallback": 0,
+      "split_ms_per_structure": 12.745940515742404,
+      "split_peak_gib": 7.7922492027282715,
+      "upstream_ms_per_structure": 34.849239829782164,
+      "upstream_peak_gib": 7.7922492027282715,
+      "max_abs_d_energy": 3.0517578125e-05,
+      "upstream_rerun_max_abs_d_energy": 3.0517578125e-05,
+      "max_abs_d_forces": 0.00045013427734375,
+      "upstream_rerun_max_abs_d_forces": 0.000457763671875,
+      "max_abs_d_stress": 7.688067853450775e-07,
+      "upstream_rerun_max_abs_d_stress": 7.632188498973846e-07,
+      "split_no_checkpoint_ms_per_structure": 9.190992532239761,
+      "split_no_checkpoint_peak_gib": 23.970398902893066
+     },
+     "128": {
+      "n_atoms": 4800,
+      "calls_split": 99,
+      "calls_fallback": 0,
+      "split_ms_per_structure": 12.70305177422415,
+      "split_peak_gib": 9.8126220703125,
+      "upstream_ms_per_structure": 35.48382882036094,
+      "upstream_peak_gib": 9.8126220703125,
+      "max_abs_d_energy": 4.57763671875e-05,
+      "upstream_rerun_max_abs_d_energy": 7.62939453125e-05,
+      "max_abs_d_forces": 0.0008544921875,
+      "upstream_rerun_max_abs_d_forces": 0.000762939453125,
+      "max_abs_d_stress": 1.2596137821674347e-06,
+      "upstream_rerun_max_abs_d_stress": 1.4901161193847656e-06,
+      "oom": "CUDA out of memory. Tried to allocate 20.00 MiB. GPU 0 has a total capacity of 46.38 GiB of which 128.00 KiB is free. Process 1689300 has 14.44 GiB memory in use. Process 1970306 has 46.32 GiB memory in use. Of the allocated memory 45.76 GiB is allocated by PyTorch, and 49.37 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)"
+     },
+     "256": {
+      "n_atoms": 9600,
+      "calls_split": 195,
+      "calls_fallback": 0,
+      "split_ms_per_structure": 12.8563365278751,
+      "split_peak_gib": 12.278061389923096,
+      "upstream_ms_per_structure": 36.72891589485516,
+      "upstream_peak_gib": 12.278061389923096,
+      "max_abs_d_energy": 7.62939453125e-05,
+      "upstream_rerun_max_abs_d_energy": 0.0001220703125,
+      "max_abs_d_forces": 0.0008544921875,
+      "upstream_rerun_max_abs_d_forces": 0.00091552734375,
+      "max_abs_d_stress": 1.432374119758606e-06,
+      "upstream_rerun_max_abs_d_stress": 1.5106052160263062e-06,
+      "oom": "CUDA out of memory. Tried to allocate 1.75 GiB. GPU 0 has a total capacity of 46.38 GiB of which 858.12 MiB is free. Process 1689300 has 14.44 GiB memory in use. Process 1970306 has 45.49 GiB memory in use. Of the allocated memory 44.79 GiB is allocated by PyTorch, and 185.72 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)"
+     }
+    },
+    "checkpoint_chunk_sizes": [
+     "131072"
+    ]
+   }
+  },
+  "mole_exact": {
+   "commit": "5e2bbd0",
+   "script": "tests/gpu/tsubame_profile_070_batch.py --parts mole_exact",
+   "device": "cpu",
+   "record": {
+    "n_slabs": 8,
+    "n_atoms": 300,
+    "split_layers": 27,
+    "cases": {
+     "default blocks": {
+      "calls_split": 51,
+      "calls_fallback": 0,
+      "max_abs_d_energy": 1.52587890625e-05,
+      "upstream_rerun_max_abs_d_energy": 1.52587890625e-05,
+      "max_abs_d_forces": 6.103515625e-05,
+      "upstream_rerun_max_abs_d_forces": 3.5196542739868164e-05,
+      "max_abs_d_stress": 1.5227124094963074e-07,
+      "upstream_rerun_max_abs_d_stress": 1.2014061212539673e-07
+     },
+     "4096-edge blocks": {
+      "calls_split": 195,
+      "calls_fallback": 0,
+      "max_abs_d_energy": 1.52587890625e-05,
+      "upstream_rerun_max_abs_d_energy": 1.71661376953125e-05,
+      "max_abs_d_forces": 1.3843178749084473e-05,
+      "upstream_rerun_max_abs_d_forces": 3.0517578125e-05,
+      "max_abs_d_stress": 1.0803341865539551e-07,
+      "upstream_rerun_max_abs_d_stress": 3.8743019104003906e-07
+     }
+    }
+   }
+  },
+  "planner_5114c02": {
+   "commit": "5114c02",
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "free_gib_at_start": 46.0821533203125,
+   "job": "9674350",
+   "wallclock_s": 216.1,
+   "records": [
+    {
+     "backend": "sevennet",
+     "kwargs": {
+      "model": "7net-omni",
+      "modal": "matpes_pbe",
+      "dispersion": true
+     },
+     "load_s": 14.544826189987361,
+     "sp256": [
+      {
+       "ms_per_structure": 14.998970890701457,
+       "partition": [
+        1,
+        1,
+        2,
+        2,
+        4,
+        4,
+        8,
+        8,
+        16,
+        16,
+        32,
+        32,
+        64,
+        64,
+        2
+       ],
+       "peak_gib": 6.7553629875183105,
+       "cap_gib": 32.18754878044128,
+       "plans": {
+        "((True, True, False), 0.7)": {
+         "limit": 80421.41136183355,
+         "rep_metric": 2967.328156228463,
+         "complete": false,
+         "stop": "input",
+         "budget": 34561117337.6,
+         "covered": 133427.0379507409,
+         "used_at_covered": 7499415552.0,
+         "measured": [
+          [
+           1,
+           4.705718828213879e-05,
+           555745280.0,
+           2967.328156228463
+          ],
+          [
+           2,
+           7.3843908015167205e-06,
+           406847488.0,
+           5922.080882693885
+          ],
+          [
+           4,
+           3.7853993147224747e-06,
+           715128832.0,
+           11780.998319442802
+          ],
+          [
+           8,
+           2.5459442852868817e-06,
+           1323302912.0,
+           23340.635815346373
+          ],
+          [
+           16,
+           2.0346818745654964e-06,
+           2451570688.0,
+           44508.06109277846
+          ],
+          [
+           32,
+           1.8828345741642419e-06,
+           4502585344.0,
+           80413.37002483108
+          ],
+          [
+           64,
+           1.9715381929362723e-06,
+           7499415552.0,
+           133427.0379507409
+          ]
+         ],
+         "misses": 1
+        }
+       }
+      },
+      {
+       "ms_per_structure": 4.194648274278734,
+       "partition": [
+        128,
+        128
+       ],
+       "peak_gib": 13.299719333648682,
+       "cap_gib": 31.955126905441283,
+       "plans": {
+        "((True, True, False), 0.7)": {
+         "limit": 80421.41136183355,
+         "rep_metric": 2967.328156228463,
+         "complete": true,
+         "stop": "no faster",
+         "budget": 34311556249.6,
+         "covered": 331585.4622668671,
+         "used_at_covered": 17903386624.0,
+         "measured": [
+          [
+           1,
+           4.705718828213879e-05,
+           555745280.0,
+           2967.328156228463
+          ],
+          [
+           2,
+           7.3843908015167205e-06,
+           406847488.0,
+           5922.080882693885
+          ],
+          [
+           4,
+           3.7853993147224747e-06,
+           715128832.0,
+           11780.998319442802
+          ],
+          [
+           8,
+           2.5459442852868817e-06,
+           1323302912.0,
+           23340.635815346373
+          ],
+          [
+           16,
+           2.0346818745654964e-06,
+           2451570688.0,
+           44508.06109277846
+          ],
+          [
+           32,
+           1.8828345741642419e-06,
+           4502585344.0,
+           80413.37002483108
+          ],
+          [
+           64,
+           1.9715381929362723e-06,
+           7499415552.0,
+           133427.0379507409
+          ],
+          [
+           128,
+           1.8490223289916669e-06,
+           17903386624.0,
+           331585.4622668671
+          ]
+         ],
+         "misses": 2
+        }
+       }
+      },
+      {
+       "ms_per_structure": 4.496076448958775,
+       "partition": [
+        27,
+        29,
+        30,
+        36,
+        37,
+        39,
+        41,
+        17
+       ],
+       "peak_gib": 4.316716194152832,
+       "cap_gib": 31.955126905441283,
+       "plans": {
+        "((True, True, False), 0.7)": {
+         "limit": 80421.41136183355,
+         "rep_metric": 2967.328156228463,
+         "complete": true,
+         "stop": "no faster",
+         "budget": 34311556249.6,
+         "covered": 331585.4622668671,
+         "used_at_covered": 17903386624.0,
+         "measured": [
+          [
+           1,
+           4.705718828213879e-05,
+           555745280.0,
+           2967.328156228463
+          ],
+          [
+           2,
+           7.3843908015167205e-06,
+           406847488.0,
+           5922.080882693885
+          ],
+          [
+           4,
+           3.7853993147224747e-06,
+           715128832.0,
+           11780.998319442802
+          ],
+          [
+           8,
+           2.5459442852868817e-06,
+           1323302912.0,
+           23340.635815346373
+          ],
+          [
+           16,
+           2.0346818745654964e-06,
+           2451570688.0,
+           44508.06109277846
+          ],
+          [
+           32,
+           1.8828345741642419e-06,
+           4502585344.0,
+           80413.37002483108
+          ],
+          [
+           64,
+           1.9715381929362723e-06,
+           7499415552.0,
+           133427.0379507409
+          ],
+          [
+           128,
+           1.8490223289916669e-06,
+           17903386624.0,
+           331585.4622668671
+          ]
+         ],
+         "misses": 2
+        }
+       }
+      },
+      {
+       "ms_per_structure": 4.494878351579246,
+       "partition": [
+        27,
+        29,
+        30,
+        36,
+        37,
+        39,
+        41,
+        17
+       ],
+       "peak_gib": 4.316716194152832,
+       "cap_gib": 31.955126905441283,
+       "plans": {
+        "((True, True, False), 0.7)": {
+         "limit": 80421.41136183355,
+         "rep_metric": 2967.328156228463,
+         "complete": true,
+         "stop": "no faster",
+         "budget": 34311556249.6,
+         "covered": 331585.4622668671,
+         "used_at_covered": 17903386624.0,
+         "measured": [
+          [
+           1,
+           4.705718828213879e-05,
+           555745280.0,
+           2967.328156228463
+          ],
+          [
+           2,
+           7.3843908015167205e-06,
+           406847488.0,
+           5922.080882693885
+          ],
+          [
+           4,
+           3.7853993147224747e-06,
+           715128832.0,
+           11780.998319442802
+          ],
+          [
+           8,
+           2.5459442852868817e-06,
+           1323302912.0,
+           23340.635815346373
+          ],
+          [
+           16,
+           2.0346818745654964e-06,
+           2451570688.0,
+           44508.06109277846
+          ],
+          [
+           32,
+           1.8828345741642419e-06,
+           4502585344.0,
+           80413.37002483108
+          ],
+          [
+           64,
+           1.9715381929362723e-06,
+           7499415552.0,
+           133427.0379507409
+          ],
+          [
+           128,
+           1.8490223289916669e-06,
+           17903386624.0,
+           331585.4622668671
+          ]
+         ],
+         "misses": 2
+        }
+       }
+      }
+     ],
+     "one_batch_256": {
+      "ms_per_structure": 3.9717141407891177,
+      "partition": [
+       256
+      ],
+      "peak_gib": 29.21540641784668,
+      "cap_gib": 31.955126905441283
+     },
+     "planned_vs_one_batch_max_abs_dE": 0.000152587890625,
+     "relax_s": 29.233968238113448,
+     "relax_converged": 64,
+     "plans_after_relax": {
+      "((True, True, False), 0.7)": {
+       "limit": 80421.41136183355,
+       "rep_metric": 2967.328156228463,
+       "complete": true,
+       "stop": "no faster",
+       "budget": 34311556249.6,
+       "covered": 331585.4622668671,
+       "used_at_covered": 17903386624.0,
+       "measured": [
+        [
+         1,
+         4.705718828213879e-05,
+         555745280.0,
+         2967.328156228463
+        ],
+        [
+         2,
+         7.3843908015167205e-06,
+         406847488.0,
+         5922.080882693885
+        ],
+        [
+         4,
+         3.7853993147224747e-06,
+         715128832.0,
+         11780.998319442802
+        ],
+        [
+         8,
+         2.5459442852868817e-06,
+         1323302912.0,
+         23340.635815346373
+        ],
+        [
+         16,
+         2.0346818745654964e-06,
+         2451570688.0,
+         44508.06109277846
+        ],
+        [
+         32,
+         1.8828345741642419e-06,
+         4502585344.0,
+         80413.37002483108
+        ],
+        [
+         64,
+         1.9715381929362723e-06,
+         7499415552.0,
+         133427.0379507409
+        ],
+        [
+         128,
+         1.8490223289916669e-06,
+         17903386624.0,
+         331585.4622668671
+        ]
+       ],
+       "misses": 2
+      }
+     },
+     "md_s": 3.1234042099677026,
+     "md_finite": true,
+     "sp5": [
+      {
+       "ms_per_structure": 64.54277620650828,
+       "partition": [
+        1,
+        1,
+        3
+       ],
+       "peak_gib": 0.3899860382080078,
+       "cap_gib": 31.95375971794128
+      },
+      {
+       "ms_per_structure": 20.99586296826601,
+       "partition": [
+        5
+       ],
+       "peak_gib": 0.6235880851745605,
+       "cap_gib": 31.95375971794128
+      },
+      {
+       "ms_per_structure": 14.715732168406248,
+       "partition": [
+        5
+       ],
+       "peak_gib": 0.6235880851745605,
+       "cap_gib": 31.95375971794128
+      },
+      {
+       "ms_per_structure": 9.606050420552492,
+       "partition": [
+        5
+       ],
+       "peak_gib": 0.6235880851745605,
+       "cap_gib": 31.95375971794128
+      }
+     ],
+     "sp5_plans": {
+      "((True, True, False), 0.7)": {
+       "limit": 2583.6247680821384,
+       "rep_metric": 2583.3664314389944,
+       "complete": false,
+       "stop": "input",
+       "budget": 34310088243.199997,
+       "covered": 5954.372360803416,
+       "used_at_covered": 440401920.0,
+       "measured": [
+        [
+         1,
+         1.9682533747688915e-05,
+         247463936.0,
+         2583.3664314389944
+        ]
+       ],
+       "misses": 0
+      }
+     },
+     "one_batch_5": [
+      {
+       "ms_per_structure": 17.321430798619986,
+       "partition": [
+        5
+       ],
+       "peak_gib": 0.6235880851745605,
+       "cap_gib": 31.95375971794128
+      },
+      {
+       "ms_per_structure": 18.23871536180377,
+       "partition": [
+        5
+       ],
+       "peak_gib": 0.6235880851745605,
+       "cap_gib": 31.95375971794128
+      }
+     ],
+     "sp100": [
+      {
+       "ms_per_structure": 8.3088279212825,
+       "partition": [
+        1,
+        1,
+        2,
+        2,
+        4,
+        4,
+        8,
+        8,
+        16,
+        16,
+        38
+       ],
+       "peak_gib": 4.01757287979126,
+       "cap_gib": 31.95375971794128
+      },
+      {
+       "ms_per_structure": 4.750794640276581,
+       "partition": [
+        32,
+        32,
+        36
+       ],
+       "peak_gib": 3.8111228942871094,
+       "cap_gib": 31.95375971794128
+      },
+      {
+       "ms_per_structure": 4.268375728279352,
+       "partition": [
+        100
+       ],
+       "peak_gib": 11.450647354125977,
+       "cap_gib": 31.95375971794128
+      },
+      {
+       "ms_per_structure": 4.15438731899485,
+       "partition": [
+        100
+       ],
+       "peak_gib": 11.454080581665039,
+       "cap_gib": 31.95375971794128
+      }
+     ],
+     "sp100_plans": {
+      "((True, True, False), 0.7)": {
+       "limit": 88763.32751653125,
+       "rep_metric": 2964.227233274791,
+       "complete": false,
+       "stop": "input",
+       "budget": 34310088243.199997,
+       "covered": 228984.81038518157,
+       "used_at_covered": 12805210112.0,
+       "measured": [
+        [
+         1,
+         3.2844318228461675e-05,
+         247463936.0,
+         2964.227233274791
+        ],
+        [
+         2,
+         7.415396900400477e-06,
+         406847488.0,
+         5883.57747283194
+        ],
+        [
+         4,
+         4.115650163824857e-06,
+         694157312.0,
+         11456.061875700594
+        ],
+        [
+         8,
+         2.6895563347768425e-06,
+         1304428544.0,
+         22070.577045620747
+        ],
+        [
+         16,
+         2.1797482580184382e-06,
+         2076180480.0,
+         36902.98216415213
+        ],
+        [
+         32,
+         1.9008305375386234e-06,
+         4831838208.0,
+         88754.45207132412
+        ]
+       ],
+       "misses": 0
+      }
+     },
+     "one_batch_100": [
+      {
+       "ms_per_structure": 4.150890239980072,
+       "partition": [
+        100
+       ],
+       "peak_gib": 11.454080581665039,
+       "cap_gib": 31.95375971794128
+      },
+      {
+       "ms_per_structure": 4.140733079984784,
+       "partition": [
+        100
+       ],
+       "peak_gib": 11.454080581665039,
+       "cap_gib": 31.95375971794128
+      }
+     ],
+     "held_for_batch_gib": 4.193359375,
+     "held_gib": 41.45486879348755,
+     "held_call": {
+      "ms_per_structure": 5.049877199780894,
+      "partition": [
+       15,
+       15,
+       16,
+       16,
+       17,
+       18,
+       20,
+       20,
+       21,
+       21,
+       22,
+       22,
+       23,
+       10
+      ],
+      "peak_gib": 2.425658702850342,
+      "cap_gib": 2.935205030441284
+     },
+     "held_relax_limit": 44512.51189888774,
+     "released_call": {
+      "ms_per_structure": 4.579446687785094,
+      "partition": [
+       27,
+       29,
+       30,
+       36,
+       37,
+       39,
+       41,
+       17
+      ],
+      "peak_gib": 4.321480751037598,
+      "cap_gib": 31.955126905441283
+     },
+     "released_relax_limit": 80421.41136183355,
+     "plans_at_end": {
+      "((True, True, False), 0.7)": {
+       "limit": 80421.41136183355,
+       "rep_metric": 2967.328156228463,
+       "complete": true,
+       "stop": "no faster",
+       "budget": 34311556249.6,
+       "covered": 331585.4622668671,
+       "used_at_covered": 17903386624.0,
+       "measured": [
+        [
+         1,
+         4.705718828213879e-05,
+         555745280.0,
+         2967.328156228463
+        ],
+        [
+         2,
+         7.3843908015167205e-06,
+         406847488.0,
+         5922.080882693885
+        ],
+        [
+         4,
+         3.7853993147224747e-06,
+         715128832.0,
+         11780.998319442802
+        ],
+        [
+         8,
+         2.5459442852868817e-06,
+         1323302912.0,
+         23340.635815346373
+        ],
+        [
+         16,
+         2.0346818745654964e-06,
+         2451570688.0,
+         44508.06109277846
+        ],
+        [
+         32,
+         1.8828345741642419e-06,
+         4502585344.0,
+         80413.37002483108
+        ],
+        [
+         64,
+         1.9715381929362723e-06,
+         7499415552.0,
+         133427.0379507409
+        ],
+        [
+         128,
+         1.8490223289916669e-06,
+         17903386624.0,
+         331585.4622668671
+        ]
+       ],
+       "misses": 2
+      }
+     }
+    },
+    {
+     "backend": "uma",
+     "kwargs": {
+      "task": "omat"
+     },
+     "load_s": 12.483016463927925,
+     "sp256": [
+      {
+       "ms_per_structure": 17.873060371130123,
+       "partition": [
+        1,
+        1,
+        2,
+        2,
+        4,
+        4,
+        8,
+        8,
+        16,
+        16,
+        32,
+        32,
+        64,
+        64,
+        2
+       ],
+       "peak_gib": 1.3016018867492676,
+       "cap_gib": 32.02508544921875,
+       "plans": {
+        "((True, True, False), 0.7)": {
+         "limit": 2370.237,
+         "rep_metric": 38.0,
+         "complete": false,
+         "stop": "input",
+         "budget": 34386673664.0,
+         "covered": 2370.0,
+         "used_at_covered": 7801405440.0,
+         "measured": [
+          [
+           1,
+           0.0022894546548884952,
+           1308622848.0,
+           38.0
+          ],
+          [
+           2,
+           0.001562193896940076,
+           240501248.0,
+           76.0
+          ],
+          [
+           4,
+           0.0004715147109604196,
+           541065216.0,
+           152.0
+          ],
+          [
+           8,
+           0.00039351644763404404,
+           1040187392.0,
+           304.0
+          ],
+          [
+           16,
+           0.0003637174388706243,
+           2078277632.0,
+           608.0
+          ],
+          [
+           32,
+           0.00034511570227454955,
+           4070572032.0,
+           1216.0
+          ],
+          [
+           64,
+           0.00033454078889130995,
+           7801405440.0,
+           2370.0
+          ]
+         ],
+         "misses": 0
+        }
+       }
+      },
+      {
+       "ms_per_structure": 12.830305824536481,
+       "partition": [
+        128,
+        128
+       ],
+       "peak_gib": 8.628542423248291,
+       "cap_gib": 31.263452529907223,
+       "plans": {
+        "((True, True, False), 0.7)": {
+         "limit": 2370.237,
+         "rep_metric": 38.0,
+         "complete": false,
+         "stop": "input",
+         "budget": 33568876543.999996,
+         "covered": 4864.0,
+         "used_at_covered": 10162798592.0,
+         "measured": [
+          [
+           1,
+           0.0022894546548884952,
+           1308622848.0,
+           38.0
+          ],
+          [
+           2,
+           0.001562193896940076,
+           240501248.0,
+           76.0
+          ],
+          [
+           4,
+           0.0004715147109604196,
+           541065216.0,
+           152.0
+          ],
+          [
+           8,
+           0.00039351644763404404,
+           1040187392.0,
+           304.0
+          ],
+          [
+           16,
+           0.0003637174388706243,
+           2078277632.0,
+           608.0
+          ],
+          [
+           32,
+           0.00034511570227454955,
+           4070572032.0,
+           1216.0
+          ],
+          [
+           64,
+           0.00033454078889130995,
+           7801405440.0,
+           2370.0
+          ],
+          [
+           128,
+           0.00033662531712105046,
+           10162798592.0,
+           4864.0
+          ]
+         ],
+         "misses": 1
+        }
+       }
+      },
+      {
+       "ms_per_structure": 12.875638675723167,
+       "partition": [
+        62,
+        62,
+        63,
+        64,
+        5
+       ],
+       "peak_gib": 6.585201740264893,
+       "cap_gib": 31.263429498672483,
+       "plans": {
+        "((True, True, False), 0.7)": {
+         "limit": 2370.237,
+         "rep_metric": 38.0,
+         "complete": false,
+         "stop": "input",
+         "budget": 33568851814.399998,
+         "covered": 4864.0,
+         "used_at_covered": 10162798592.0,
+         "measured": [
+          [
+           1,
+           0.0022894546548884952,
+           1308622848.0,
+           38.0
+          ],
+          [
+           2,
+           0.001562193896940076,
+           240501248.0,
+           76.0
+          ],
+          [
+           4,
+           0.0004715147109604196,
+           541065216.0,
+           152.0
+          ],
+          [
+           8,
+           0.00039351644763404404,
+           1040187392.0,
+           304.0
+          ],
+          [
+           16,
+           0.0003637174388706243,
+           2078277632.0,
+           608.0
+          ],
+          [
+           32,
+           0.00034511570227454955,
+           4070572032.0,
+           1216.0
+          ],
+          [
+           64,
+           0.00033454078889130995,
+           7801405440.0,
+           2370.0
+          ],
+          [
+           128,
+           0.00033662531712105046,
+           10162798592.0,
+           4864.0
+          ]
+         ],
+         "misses": 1
+        }
+       }
+      },
+      {
+       "ms_per_structure": 14.421639481042803,
+       "partition": [
+        62,
+        62,
+        63,
+        64,
+        5
+       ],
+       "peak_gib": 6.585233688354492,
+       "cap_gib": 31.263451862335202,
+       "plans": {
+        "((True, True, False), 0.7)": {
+         "limit": 2370.237,
+         "rep_metric": 38.0,
+         "complete": false,
+         "stop": "input",
+         "budget": 33568875827.199997,
+         "covered": 4864.0,
+         "used_at_covered": 10162798592.0,
+         "measured": [
+          [
+           1,
+           0.0022894546548884952,
+           1308622848.0,
+           38.0
+          ],
+          [
+           2,
+           0.001562193896940076,
+           240501248.0,
+           76.0
+          ],
+          [
+           4,
+           0.0004715147109604196,
+           541065216.0,
+           152.0
+          ],
+          [
+           8,
+           0.00039351644763404404,
+           1040187392.0,
+           304.0
+          ],
+          [
+           16,
+           0.0003637174388706243,
+           2078277632.0,
+           608.0
+          ],
+          [
+           32,
+           0.00034511570227454955,
+           4070572032.0,
+           1216.0
+          ],
+          [
+           64,
+           0.00033454078889130995,
+           7801405440.0,
+           2370.0
+          ],
+          [
+           128,
+           0.00033662531712105046,
+           10162798592.0,
+           4864.0
+          ]
+         ],
+         "misses": 1
+        }
+       }
+      }
+     ],
+     "one_batch_256": {
+      "ms_per_structure": 12.883491558568494,
+      "partition": [
+       256
+      ],
+      "peak_gib": 11.129466533660889,
+      "cap_gib": 31.263451862335202
+     },
+     "planned_vs_one_batch_max_abs_dE": 0.000152587890625,
+     "relax_s": 77.68397452007048,
+     "relax_converged": 64,
+     "plans_after_relax": {
+      "((True, True, False), 0.7)": {
+       "limit": 2370.237,
+       "rep_metric": 38.0,
+       "complete": false,
+       "stop": "input",
+       "budget": 33568875827.199997,
+       "covered": 4864.0,
+       "used_at_covered": 10162798592.0,
+       "measured": [
+        [
+         1,
+         0.0022894546548884952,
+         1308622848.0,
+         38.0
+        ],
+        [
+         2,
+         0.001562193896940076,
+         240501248.0,
+         76.0
+        ],
+        [
+         4,
+         0.0004715147109604196,
+         541065216.0,
+         152.0
+        ],
+        [
+         8,
+         0.00039351644763404404,
+         1040187392.0,
+         304.0
+        ],
+        [
+         16,
+         0.0003637174388706243,
+         2078277632.0,
+         608.0
+        ],
+        [
+         32,
+         0.00034511570227454955,
+         4070572032.0,
+         1216.0
+        ],
+        [
+         64,
+         0.00033454078889130995,
+         7801405440.0,
+         2370.0
+        ],
+        [
+         128,
+         0.00033662531712105046,
+         10162798592.0,
+         4864.0
+        ]
+       ],
+       "misses": 1
+      }
+     },
+     "md_s": 8.717222718056291,
+     "md_finite": true,
+     "sp5": [
+      {
+       "ms_per_structure": 38.50540299899876,
+       "partition": [
+        1,
+        1,
+        3
+       ],
+       "peak_gib": 0.3078041076660156,
+       "cap_gib": 31.263447189331053
+      },
+      {
+       "ms_per_structure": 16.620621224865317,
+       "partition": [
+        5
+       ],
+       "peak_gib": 0.4965395927429199,
+       "cap_gib": 31.263452196121214
+      },
+      {
+       "ms_per_structure": 16.42231959849596,
+       "partition": [
+        5
+       ],
+       "peak_gib": 0.4965391159057617,
+       "cap_gib": 31.263451862335202
+      },
+      {
+       "ms_per_structure": 16.385195590555668,
+       "partition": [
+        5
+       ],
+       "peak_gib": 0.4965391159057617,
+       "cap_gib": 31.263451862335202
+      }
+     ],
+     "sp5_plans": {
+      "((True, True, False), 0.7)": {
+       "limit": 38.0038,
+       "rep_metric": 38.0,
+       "complete": false,
+       "stop": "input",
+       "budget": 33568870809.6,
+       "covered": 111.0,
+       "used_at_covered": 343932928.0,
+       "measured": [
+        [
+         1,
+         0.0015331280505838426,
+         123731968.0,
+         38.0
+        ]
+       ],
+       "misses": 0
+      }
+     },
+     "one_batch_5": [
+      {
+       "ms_per_structure": 16.332369577139616,
+       "partition": [
+        5
+       ],
+       "peak_gib": 0.4965391159057617,
+       "cap_gib": 31.263451862335202
+      },
+      {
+       "ms_per_structure": 16.333064809441566,
+       "partition": [
+        5
+       ],
+       "peak_gib": 0.4965391159057617,
+       "cap_gib": 31.263451862335202
+      }
+     ],
+     "sp100": [
+      {
+       "ms_per_structure": 16.21423542033881,
+       "partition": [
+        1,
+        1,
+        2,
+        2,
+        4,
+        4,
+        8,
+        8,
+        16,
+        16,
+        38
+       ],
+       "peak_gib": 3.8815245628356934,
+       "cap_gib": 31.263451862335202
+      },
+      {
+       "ms_per_structure": 14.498723710421473,
+       "partition": [
+        32,
+        32,
+        36
+       ],
+       "peak_gib": 3.6983981132507324,
+       "cap_gib": 31.263445854187008
+      },
+      {
+       "ms_per_structure": 14.459663480520248,
+       "partition": [
+        100
+       ],
+       "peak_gib": 8.143080711364746,
+       "cap_gib": 31.263446521759032
+      },
+      {
+       "ms_per_structure": 12.834629321005195,
+       "partition": [
+        100
+       ],
+       "peak_gib": 8.14306354522705,
+       "cap_gib": 31.263434505462644
+      }
+     ],
+     "sp100_plans": {
+      "((True, True, False), 0.7)": {
+       "limit": 1216.1216,
+       "rep_metric": 38.0,
+       "complete": false,
+       "stop": "input",
+       "budget": 33568870092.8,
+       "covered": 3748.0,
+       "used_at_covered": 9609150464.0,
+       "measured": [
+        [
+         1,
+         0.0014909513993188739,
+         138626560.0,
+         38.0
+        ],
+        [
+         2,
+         0.0007846252778299937,
+         240501248.0,
+         76.0
+        ],
+        [
+         4,
+         0.00046790781504425566,
+         541065216.0,
+         152.0
+        ],
+        [
+         8,
+         0.00039371043768417284,
+         1042284544.0,
+         304.0
+        ],
+        [
+         16,
+         0.00035771932993836775,
+         2078277632.0,
+         608.0
+        ],
+        [
+         32,
+         0.0003432045791608592,
+         4070572032.0,
+         1216.0
+        ]
+       ],
+       "misses": 0
+      }
+     },
+     "one_batch_100": [
+      {
+       "ms_per_structure": 12.822464439086616,
+       "partition": [
+        100
+       ],
+       "peak_gib": 8.14306354522705,
+       "cap_gib": 31.263434505462644
+      },
+      {
+       "ms_per_structure": 12.823634401429445,
+       "partition": [
+        100
+       ],
+       "peak_gib": 8.14306354522705,
+       "cap_gib": 31.263434505462644
+      }
+     ],
+     "held_for_batch_gib": 7.265625,
+     "held_gib": 37.396424293518066,
+     "held_call": {
+      "ms_per_structure": 13.196531582252646,
+      "partition": [
+       32,
+       32,
+       32,
+       32,
+       32,
+       32,
+       32,
+       32
+      ],
+      "peak_gib": 3.405874252319336,
+      "cap_gib": 5.0859375
+     },
+     "held_relax_limit": 1216.1216,
+     "released_call": {
+      "ms_per_structure": 13.438337995467009,
+      "partition": [
+       62,
+       62,
+       63,
+       64,
+       5
+      ],
+      "peak_gib": 6.585227012634277,
+      "cap_gib": 31.263447189331053
+     },
+     "released_relax_limit": 2370.237,
+     "plans_at_end": {
+      "((True, True, False), 0.7)": {
+       "limit": 2370.237,
+       "rep_metric": 38.0,
+       "complete": false,
+       "stop": "input",
+       "budget": 33568870809.6,
+       "covered": 4864.0,
+       "used_at_covered": 10162798592.0,
+       "measured": [
+        [
+         1,
+         0.0022894546548884952,
+         1308622848.0,
+         38.0
+        ],
+        [
+         2,
+         0.001562193896940076,
+         240501248.0,
+         76.0
+        ],
+        [
+         4,
+         0.0004715147109604196,
+         541065216.0,
+         152.0
+        ],
+        [
+         8,
+         0.00039351644763404404,
+         1040187392.0,
+         304.0
+        ],
+        [
+         16,
+         0.0003637174388706243,
+         2078277632.0,
+         608.0
+        ],
+        [
+         32,
+         0.00034511570227454955,
+         4070572032.0,
+         1216.0
+        ],
+        [
+         64,
+         0.00033454078889130995,
+         7801405440.0,
+         2370.0
+        ],
+        [
+         128,
+         0.00033662531712105046,
+         10162798592.0,
+         4864.0
+        ]
+       ],
+       "misses": 1
+      }
+     }
+    }
+   ]
+  }
+ },
+ "previous_runs": {
+  "9671afd": "before the batch-size planner and the MOLE split; quoted in validation-records.md"
+ }
+}

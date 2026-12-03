@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ase.calculators.calculator import Calculator
 
 from ...device import resolve_device
 from ...dispersion import precheck_dispersion_xc, wrap_with_d3
 from ...errors import MissingDependencyError
+from .._batch import load_torchsim
 from ..base import BaseBackend
+from ._fairchem_mole import split_mole_layers
 from ._molecular_state import molecular_calculator_type
 
 if TYPE_CHECKING:  # never imported at runtime - see invariant 3
@@ -251,6 +253,97 @@ class FairChemBackend(BaseBackend):
                 cutoff_smoothing=dispersion_cutoff_smoothing,
             )
         return bare
+
+
+    def create_batch_model(
+        self,
+        *,
+        device: str = "auto",
+        model: str = "uma-s-1p2p1",
+        task: str = "auto",
+        dispersion: bool = False,
+        dispersion_xc: str | None = None,
+        dispersion_damping: str | None = None,
+        dispersion_cutoff: float | None = None,
+        dispersion_cutoff_smoothing: str | None = None,
+        compute_stress: bool | None = None,
+        **kwargs,
+    ) -> Any:
+        """Create fairchem's torch-sim ``FairChemModel`` for batched runs.
+
+        Model, task and D3 are selected and checked exactly as in
+        :meth:`create_calculator`. Two things differ by construction:
+
+        - **Precision.** fairchem's torch-sim interface always builds the
+          ``"batch"`` preset (FP32, unmerged), the one meant for varying
+          structures; Nitro and ``multigpu`` assume one fixed system and do
+          not apply. ``inference_settings=`` is therefore refused rather than
+          ignored. Compare batch numbers with
+          ``get_calculator(..., inference_settings="batch")``, not with the
+          TF32 Nitro default.
+        - **Stress.** Computed by default except for ``omol``, where it has
+          no meaning; ``compute_stress=`` overrides.
+
+        UMA's MOLE layers get the kit's per-system ``torch.split`` (see
+        ``_fairchem_mole``): same weights and arithmetic, without the
+        per-slice backward that made large batches slower per structure.
+        It applies to the audited fairchem-core version only; any other keeps
+        upstream's method and warns.
+
+        For ``omol`` (and the ``ft-d4rev`` fine-tune) every structure needs
+        integer ``atoms.info["charge"]`` and ``atoms.info["spin"]``
+        (multiplicity). The batch helpers read them; a torch-sim state built
+        without them is refused instead of being computed as neutral.
+        """
+        if "inference_settings" in kwargs:
+            raise ValueError(
+                "Batch mode always uses fairchem's 'batch' inference preset "
+                "(FP32, unmerged model): fairchem's torch-sim interface fixes "
+                "it, and Nitro/multigpu assume a single fixed system. Remove "
+                "inference_settings=."
+            )
+        task, policy_key = _resolve_task(model, task)
+        d3_xc = precheck_dispersion_xc(
+            self.name, policy_key, dispersion=dispersion, dispersion_xc=dispersion_xc,
+            dispersion_damping=dispersion_damping,
+            dispersion_cutoff=dispersion_cutoff,
+            dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
+        )
+        resolved_device = resolve_device(device)
+        torchsim = load_torchsim()
+        try:
+            from fairchem.core.calculate.torchsim_interface import FairChemModel
+        except ImportError as exc:  # pragma: no cover - exercised via tests with mocks
+            raise MissingDependencyError("fairchem-core") from exc
+        import torch
+
+        molecular = task == "omol"
+        stress = (not molecular) if compute_stress is None else bool(compute_stress)
+        base = FairChemModel(
+            model,
+            device=torch.device(resolved_device),
+            task_name=task,
+            compute_stress=stress,
+            **kwargs,
+        )
+        # Instance-local, version- and source-guarded (see _fairchem_mole).
+        split_mole_layers(getattr(getattr(base, "predictor", None), "model", base))
+        return torchsim.wrap_batch_model(
+            base,
+            settings={
+                "backend": self.name,
+                "model": model,
+                "task": task,
+                "inference_settings": "batch",
+            },
+            d3_xc=d3_xc,
+            device=resolved_device,
+            dispersion_damping=dispersion_damping,
+            dispersion_cutoff=dispersion_cutoff,
+            dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
+            requires_charge_spin=molecular,
+            extras={"charge": "charge", "spin": "spin"} if molecular else None,
+        )
 
 
 def _resolve_task(model: str, task: str) -> tuple[str, str]:

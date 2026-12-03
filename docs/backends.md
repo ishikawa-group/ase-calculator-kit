@@ -147,34 +147,49 @@ Single-fidelity models such as `7net-0` do not take `modal`; pass `modal=None`.
 [FlashTP](https://github.com/SNU-ARC/flashTP) replaces SevenNet's channel-wise
 tensor products with fused, sparsity-aware CUDA kernels. It changes the kernels,
 not the model, so energies agree with the plain e3nn path to float32 round-off.
-It is not on PyPI; build it against the torch already in the environment, with
-a CUDA toolkit (nvcc) of 12 or newer that matches that torch:
+
+**Since 0.7.0 it is used automatically** (`enable_flash="auto"`, the default)
+whenever it can run: a CUDA device, `flashTP_e3nn` importable, and neither
+`enable_cueq` nor `enable_oeq` requested. Otherwise SevenNet runs plain e3nn;
+on CUDA without FlashTP the kit warns once with the install command. This
+applies to `get_calculator` and `get_batch_calculator` alike.
+
+**It cannot be installed by an extra.** FlashTP is not on PyPI and publishes
+no wheels; it is a CUDA extension that must be compiled against the torch
+already in the environment, and PyPI refuses a git URL as a dependency. Build
+it once, with an nvcc whose major version matches `torch.version.cuda`:
 
 ```bash
-module load cuda/12.8.0          # or any nvcc matching torch.version.cuda
+python -c "import torch; print(torch.version.cuda)"   # e.g. 13.0
+module load cuda/13.1.1                                # matching nvcc
 CUDA_ARCH_LIST="90" pip install --no-build-isolation \
     git+https://github.com/SNU-ARC/flashTP.git@v0.1.1
 ```
 
+`CUDA_ARCH_LIST="90"` targets H100; use your GPU's compute capability (e.g.
+`"80"` for A100). A FlashTP built for another architecture fails at the first
+evaluation; pass `enable_flash=False` on such a machine.
+
 ```python
 atoms.calc = get_calculator(
     "sevennet", model="7net-omni", modal="matpes_pbe",
-    device="cuda", enable_flash=True, dispersion=True,
+    device="cuda", dispersion=True,      # FlashTP engages if installed
 )
 ```
 
-sevenn answers a FlashTP request it cannot honour (package missing, no GPU)
-with a warning and quietly runs plain e3nn. Here the request is strict instead:
+`enable_flash=True` demands FlashTP. sevenn answers a FlashTP request it cannot
+honour (package missing, no GPU) with a warning and quietly runs plain e3nn, so
+the explicit request is strict instead:
 
-| Situation | Result |
-|---|---|
-| `flashTP_e3nn` not importable | `MissingDependencyError` with the install command, before the model loads |
-| `device` is not CUDA | `ValueError`, before the model loads |
-| `enable_cueq=True` or `enable_oeq=True` as well | `ValueError` (sevenn takes exactly one accelerator) |
-| Model built, but no `IrrepsScatterGatterFusedConvolution` layer in it | `RuntimeError` (sevenn fell back) |
+| Situation | `"auto"` (default) | `True` |
+|---|---|---|
+| `flashTP_e3nn` not importable | e3nn; one warning on CUDA | `MissingDependencyError` with the install command, before the model loads |
+| `device` is not CUDA | e3nn, silently | `ValueError`, before the model loads |
+| `enable_cueq=True` or `enable_oeq=True` as well | that accelerator, no FlashTP | `ValueError` (sevenn takes exactly one accelerator) |
+| Model built, but no `IrrepsScatterGatterFusedConvolution` layer in it | warning, e3nn | `RuntimeError` (sevenn fell back) |
 
 `dispersion=True` wraps the FlashTP model exactly like the plain one; the D3
-term is torch-dftd's and does not use FlashTP. `tests/tsubame_validation_062_flash.py`
+term is torch-dftd's and does not use FlashTP. `tests/gpu/tsubame_validation_062_flash.py`
 is the GPU check behind the agreement claim. On an H100 MIG slice (369 atoms,
 `matpes_pbe`) it measured identical energies, forces within 1.2e-6 eV/Å, and
 a 5.1× faster force call (4.1× with D3).
@@ -190,6 +205,12 @@ a 5.1× faster force call (4.1× with D3).
 
 NequIP OAM models are loaded through NequIP's `nequip.net:` loader and cached by
 NequIP. To avoid a download, pass `model_path="path/to/model.nequip.zip"`.
+
+Loading one sets torch's default dtype to float64 for the rest of the process
+(nequip 0.18, measured on an H100). A SevenNet ASE calculator or UMA's Nitro
+path built afterwards in the same process raised
+`both inputs should have same dtype`. When comparing models, run NequIP in a
+process of its own; building it last was not measured.
 
 ### MatterSim `model`
 
@@ -352,7 +373,7 @@ molecule.calc = get_calculator("uma", model="uma-s-1p2p1-ft-d4rev")             
   reference energies, so single-atom energies may be unreliable.
 
 Checked on an H100 (MIG 4g.47gb), fairchem-core 2.24.0, torch 2.13.0, with
-[`tests/tsubame_validation_064_finetunes.py`](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/tests/tsubame_validation_064_finetunes.py):
+[`tests/gpu/tsubame_validation_064_finetunes.py`](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/tests/gpu/tsubame_validation_064_finetunes.py):
 twelve rattled frames per system, the kit default (task `"auto"`, Nitro) against
 `"high-precision"` (FP32):
 
@@ -400,7 +421,7 @@ path. `"turbo"` was removed in fairchem-core 2.24 and is refused here with a
 pointer to `"nitro"` / `"multigpu"`.
 
 Measured with fairchem-core 2.24.0 and torch 2.13.0 on an H100 (MIG 3g.47gb)
-with [`tests/tsubame_validation_063_nitro.py`](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/tests/tsubame_validation_063_nitro.py):
+with [`tests/gpu/tsubame_validation_063_nitro.py`](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/tests/gpu/tsubame_validation_063_nitro.py):
 rattled fcc Cu, `task="omat"`, twelve frames of the same system, steady state
 averaged over the last eight, differences against `"high-precision"` (FP32):
 

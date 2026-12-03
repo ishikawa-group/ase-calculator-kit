@@ -18,6 +18,11 @@ mattersim==1.2.5
 nequip==0.18.0
 fairchem-core==2.24.0
 torch-dftd==0.5.3
+# Batch mode (get_batch_calculator / batch_*). With orb-models this pin cannot
+# hold: orb-models 0.7.0 pins nvalchemi-toolkit-ops<0.4, which only
+# torch-sim-atomistic 0.6.0 accepts, so the orb batch environment is built
+# without this file's torch-sim line (see AGENTS.md, Verification).
+torch-sim-atomistic==0.6.2
 
 # orb-models is not in `all` (it pins dm-tree==0.1.8, which has no wheel past
 # cp312), so this pin only applies when the `orb` extra is installed:

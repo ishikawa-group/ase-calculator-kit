@@ -280,7 +280,7 @@ is appended during iterations and includes an evaluation id so successive
 geometries are distinguishable. The execution example includes diagnostics in
 its failure JSON, but does not implement optimizer resume.
 
-See [reviewed 0.6.0 validation](validation-records.md) and
+See [reviewed 0.6.0 validation](validation-records.md#reviewed-060-validation) and
 [earlier CPU/GPU validation](validation-history.md).
 
 ### Pinned-version Hessian capability limit
