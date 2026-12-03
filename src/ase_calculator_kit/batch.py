@@ -760,11 +760,16 @@ def batch_relax(
         torch-sim's ``cell_filter`` — ``"frechet"`` (default, ASE's
         ``FrechetCellFilter``) or ``"unit"``.
     autobatcher:
-        As in :func:`batch_singlepoint` (a torch-sim ``InFlightAutoBatcher``
-        is accepted here); converged structures leave the batch and waiting
-        ones take their place, so the GPU stays full until the last ones.
+        ``"auto"`` (default), ``True``, ``False`` or a torch-sim
+        ``InFlightAutoBatcher``. Without a stored plan (from an earlier call
+        on similar structures, single points included) the batch size is
+        chosen first by timing copies of the largest structure in batches of
+        1, 2, 4, ... (a few seconds); then converged structures leave the
+        batch and waiting ones take their place, so the GPU stays full until
+        the last ones.
     max_memory_fraction:
-        As in :func:`batch_singlepoint`.
+        Upper bound on one batch's GPU memory, as a fraction of the memory
+        free when the size is chosen (0.7 by default, at most 0.95).
     steps_between_swaps:
         How often convergence is checked and the batch refilled.
     **optimizer_kwargs:
@@ -867,8 +872,8 @@ def batch_md(
     seed:
         Seed for the initial velocities and the Langevin noise.
     autobatcher, max_memory_fraction:
-        As in :func:`batch_singlepoint`; every structure runs the same number
-        of steps, so batches are packed once and run one after another.
+        As in :func:`batch_relax`; every structure runs the same number of
+        steps, so batches are packed once and run one after another.
     trajectory_reporter:
         Passed to ``ts.integrate``, e.g.
         ``{"filenames": ["md_0.h5", ...], "state_frequency": 100}``; only for

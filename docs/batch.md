@@ -95,8 +95,10 @@ the next batch of candidates) are packed at once.
   the size up, the second is timed), every result is kept, and the rest is
   packed at the chosen size. Finding the size therefore costs only the small
   batches at the start, and the calculation starts at once. Since a larger
-  batch costs nothing here, one size that is not faster is forgiven (each is
-  timed once); two in a row end the search. The model is
+  batch costs nothing here, one size that is not faster is forgiven; two in a
+  row end the search. When the input runs out before the search ends, the
+  next call carries on from the largest size measured rather than packing
+  at once. The model is
   called directly; going through `ts.static` recomputed torch-sim's memory
   metric on the GPU at every call, which cost as much as SevenNet's forward
   pass.
