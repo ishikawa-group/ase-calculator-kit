@@ -13,9 +13,11 @@ TSUBAME4 `gpu_h` (an **NVIDIA H100 MIG 3g.47gb** slice), as five jobs, plus
 [machine-readable summary](validation-0.7.0.json). The MOLE split's GPU timing
 (`mole`, at `adac0d7`) and its CPU comparison (`mole_exact`, at `5e2bbd0`)
 ran on earlier commits with the same MOLE code. Of the later commits on the
-release branch, only `5114c02` changes code: how the batch size is reused.
-Its planner was measured again in one job
-([below](#planner-at-5114c02)); the other records were not rerun.
+release branch, two change code: `5114c02`, how the batch size is reused,
+whose planner was measured again in one job
+([below](#planner-at-5114c02)), and the next one, which takes the largest
+size within 2 % of the fastest instead of the smallest (user decision; not
+measured on a GPU). The other records were not rerun.
 
 | Environment | Packages |
 |---|---|
@@ -190,8 +192,10 @@ after a plan was made. Partitions list the structures per forward pass.
   with PyTorch's peak above). One possible reason for the flip is that the
   timed batches hold different slabs (largest metric first), so the time per
   metric unit may not be comparable between sizes; this is a hypothesis.
-  Every whole-call timing here was as fast or faster for larger batches. Not
-  changed in this commit.
+  Every whole-call timing here was as fast or faster for larger batches. The
+  next commit takes the largest size within 2 % instead (user decision),
+  which here is 128, about 4.2 ms per slab judging by the second call; that
+  was not measured.
 - UMA's two settled calls took 12.88 and 14.42 ms per slab, against 12.88 ms
   for one batch; why the second was slower is not known.
 - The throughput table's "repeat" is the second call, which at 256 slabs

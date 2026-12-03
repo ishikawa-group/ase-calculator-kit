@@ -132,7 +132,7 @@ def _resolve_autobatcher(autobatcher: Any, model) -> Any:
 MEMORY_FRACTION = 0.7
 #: Keep doubling the batch while the time per structure drops by more than 3 %.
 _GAIN = 0.97
-#: Of the sizes measured, take the smallest within 2 % of the fastest.
+#: Of the sizes measured, take the largest within 2 % of the fastest.
 _TIE = 1.02
 #: Reuse a measurement for inputs whose largest structure is within 25 %.
 _BAND = 1.25
@@ -258,14 +258,17 @@ def _plan_cache(model) -> dict:
 def _choose(measured, budget: float = math.inf):
     """The entry of ``measured`` to batch at among those that fit ``budget``, or None.
 
-    The smallest size within 2 % of the fastest wins: a full GPU is not the
-    goal.
+    The largest size within 2 % of the fastest wins (user decision for
+    0.7.0). Sizes that close cannot be told apart by one timing on different
+    structures, and whole calls were as fast or faster in larger batches:
+    SevenNet + D3 took 4.50 ms per slab in batches of 32 and 4.20 ms in
+    batches of 128, which had timed 1.8 % apart. The cap bounds the memory.
     """
     fitting = [m for m in measured if m[2] <= budget]
     if not fitting:
         return None
     fastest = min(m[1] for m in fitting)
-    return min((m for m in fitting if m[1] <= _TIE * fastest), key=lambda m: m[0])
+    return max((m for m in fitting if m[1] <= _TIE * fastest), key=lambda m: m[0])
 
 
 def _reuse_plan(known: dict | None, rep_metric: float, total: float, budget: float) -> float | None:

@@ -208,9 +208,13 @@ These are deliberate design decisions, not oversights.
     `max_memory_fraction=0.7` of the GPU memory free at the start of each
     call): sizes double until a doubling gains less than 3 %, the next size
     would pass the cap, OOM (both messages: orb's torch-sim 0.6.0 knows only
-    PyTorch's), or the input runs out, and the smallest size within 2 % of the
-    fastest wins. The target is throughput, not capacity: past a few dozen
-    slabs the time per structure stops falling while memory keeps growing.
+    PyTorch's), or the input runs out. Of the sizes within 2 % of the fastest
+    the largest wins (user decision for 0.7.0, replacing the smallest, `_choose`):
+    sizes that close cannot be told apart by one timing on different
+    structures, and SevenNet + D3 settled at 4.50 ms per slab in batches of 32
+    against 4.20 ms in batches of 128, which had timed 1.8 % apart. The cap,
+    not this choice, bounds the memory; a size clearly slower than the fastest
+    is never chosen, however large.
     `batch_singlepoint` measures the size on the input itself
     (`_singlepoint_group`): structures, largest first, run in batches of 1, 1,
     2, 2, 4, 4, ... (warm-up, then timed per metric unit), every result is

@@ -350,6 +350,7 @@ def _copies(atoms, count, *, rattle=False):
 
 
 SLOWING = {1: 10.0, 2: 5.0, 4: 3.0, 8: 2.95, 16: 2.94}  # 8 and 16 gain < 3 %
+KNEE = {1: 10.0, 2: 5.0, 4: 3.0, 8: 2.8, 16: 2.9, 32: 3.1}  # 16 and 32 clearly slower than 8
 
 
 def test_singlepoint_measures_the_batch_size_on_the_input_itself(monkeypatch):
@@ -362,9 +363,10 @@ def test_singlepoint_measures_the_batch_size_on_the_input_itself(monkeypatch):
 
     # Pairs of 1, 2, 4, 8, 16 (warm-up, timed). Neither 8 nor 16 was 3 %
     # faster than the fastest before it - one miss is forgiven, two stop the
-    # search - and 8 is within 2 % of the fastest, so the other 18 run in 8s.
+    # search. 8 and 16 timed within 2 % of each other, too close to tell
+    # apart, and the larger wins, so the other 18 run as 16 + 2.
     assert gpu.calls == [1, 2, 4, 8, 16]
-    assert calls == [1, 1, 2, 2, 4, 4, 8, 8, 16, 16, 8, 8, 2]
+    assert calls == [1, 1, 2, 2, 4, 4, 8, 8, 16, 16, 16, 2]
     assert sum(calls) == len(inputs)  # nothing computed twice
     reference = batch_singlepoint(inputs, _lj_model(), autobatcher=False)
     for got, want in zip(results, reference):
@@ -374,7 +376,7 @@ def test_singlepoint_measures_the_batch_size_on_the_input_itself(monkeypatch):
 
     calls.clear()
     batch_singlepoint(inputs, model, autobatcher=True)
-    assert calls == [8] * 10 and gpu.calls == [1, 2, 4, 8, 16]  # the plan is reused
+    assert calls == [16] * 5 and gpu.calls == [1, 2, 4, 8, 16]  # the plan is reused
 
 
 def test_one_slower_size_is_forgiven(monkeypatch):
@@ -384,7 +386,8 @@ def test_one_slower_size_is_forgiven(monkeypatch):
     batch_singlepoint(_copies(_bulk(), 300), model, autobatcher=True)
     assert gpu.calls == [1, 2, 4, 8, 16, 32, 64]  # 32 and 64 missed: stop
     (plan,) = model._kit_batch_plans.values()
-    assert plan["stop"] == "no faster" and plan["limit"] == pytest.approx(16 * plan["rep_metric"], rel=1e-3)
+    # 16, 32 and 64 all timed within 2 % of the fastest (64): the largest wins.
+    assert plan["stop"] == "no faster" and plan["limit"] == pytest.approx(64 * plan["rep_metric"], rel=1e-3)
 
 
 def test_a_plan_serves_every_helper_and_is_kept_per_pbc_size_and_cap(monkeypatch):
@@ -448,15 +451,15 @@ def test_the_memory_cap_bounds_the_batch(monkeypatch):
     assert max(calls) == 2
 
 
-@pytest.mark.parametrize("slowing", [False, True])
+@pytest.mark.parametrize("knee", [False, True])
 @pytest.mark.parametrize("n", [2, 3, 5, 12, 20, 100, 256])
-def test_repeated_inputs_settle_without_measuring_again(monkeypatch, n, slowing):
+def test_repeated_inputs_settle_without_measuring_again(monkeypatch, n, knee):
     """Every input size settles into one partition, with no warm-up runs left.
 
     Up to 0.7.0's first fix, an input that ran out of structures in the
     middle of a pair was split the same way on every call (5 as 4 + 1).
     """
-    gpu = _FakeGPU(monkeypatch, SLOWING if slowing else None)
+    gpu = _FakeGPU(monkeypatch, KNEE if knee else None)
     model = _lj_model()
     calls = _count_calls(model)
     inputs = _copies(_bulk(), n)
@@ -469,9 +472,9 @@ def test_repeated_inputs_settle_without_measuring_again(monkeypatch, n, slowing)
     assert all(sum(p) == n for p in partitions)
     assert partitions[2] == partitions[3] == partitions[4]
     assert warmups[3] == warmups[4] == []
-    if not slowing or n <= 12:  # still getting faster at every size timed
+    if not knee or n <= 20:  # still getting faster at every size timed
         assert partitions[-1] == [n]
-    else:  # 8 is 1.7 % faster than 4 and 16 0.3 % than 8: never past 8
+    else:  # once 16 has been timed (62 inputs or more): 8 is the fastest, never past it
         assert max(partitions[-1]) <= 8
 
 
@@ -585,7 +588,7 @@ def test_a_slightly_larger_input_stays_whole_only_under_the_cap(monkeypatch, byt
 
 
 def test_relax_and_md_batch_in_flight_under_the_plan(monkeypatch):
-    _FakeGPU(monkeypatch, {1: 1.0, 2: 1.0})  # no gain: one structure per batch
+    _FakeGPU(monkeypatch, {1: 1.0, 2: 1.1})  # two per batch 10 % slower: one per batch
     model = _lj_model()
     inputs = _copies(_bulk(), 3)
     for k, atoms in enumerate(inputs):

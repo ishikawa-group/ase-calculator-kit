@@ -28,7 +28,8 @@ automatically (release preparation: 2026-12-03).
 - The returned model refuses a molecular state without charge and spin; fairchem's
   and MACE's torch-sim interfaces would otherwise compute a neutral system.
 - **The helpers choose the batch size for speed, under a memory cap.** They take
-  the smallest batch within 2 % of the fastest, among sizes whose measured
+  the largest batch within 2 % of the fastest (closer than one timing can tell
+  apart; a clearly slower size is never taken), among sizes whose measured
   memory stayed under `max_memory_fraction` (new keyword, default 0.7) of the
   GPU memory free at the start of each call, doubling the size until a doubling
   gains less than 3 %. `batch_singlepoint` measures the size on the input

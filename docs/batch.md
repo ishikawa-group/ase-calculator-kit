@@ -80,12 +80,14 @@ fine-tunes, MACE heads, and the D3 policy table. Every helper:
 
 ### Batch size
 
-Bigger batches are faster only up to a point, and a full GPU is not the
-goal. On an H100 MIG slice, UMA took 70 ms for one 37-atom slab, 15 ms per
-slab in a batch of 8 and 12 ms from 32 on, while its memory kept growing with
-the batch. The helpers therefore look for the smallest batch within 2 % of the
-fastest, among sizes whose measured memory stayed under `max_memory_fraction`
-of the GPU memory free (0.7 by default, at most 0.95; a single structure
+Bigger batches are faster only up to a point. On an H100 MIG slice, UMA took
+70 ms for one 37-atom slab, 15 ms per slab in a batch of 8 and 12 ms from 32
+on, while its memory kept growing with the batch. The helpers therefore time
+the sizes and, of those within 2 % of the fastest (too close to tell apart in
+one timing), take the largest: SevenNet + D3 ran at 4.50 ms per slab in
+batches of 32 and 4.20 ms in batches of 128, which had timed 1.8 % apart. A
+size clearly slower than the fastest is never taken. Only sizes whose
+measured memory stayed under `max_memory_fraction` of the GPU memory free (0.7 by default, at most 0.95; a single structure
 larger than that still runs, on its own). Sizes double until a doubling gains
 less than 3 %, and each size is checked against the cap before it runs. The
 timings are kept on the model per `pbc`, so later calls with structures within
