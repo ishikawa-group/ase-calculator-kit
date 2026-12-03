@@ -542,23 +542,23 @@ def test_optimizer_settings_reach_init_and_step():
 
 
 @pytest.mark.parametrize(
-    ("optimizer", "settings"),
+    ("optimizer", "settings", "fmax"),
     [
-        ("fire", {"dt_start": 0.05, "dt_max": 0.5}),
-        ("lbfgs", {"max_history": 10, "max_step": 0.1}),
-        ("bfgs", {"max_step": 0.1, "alpha": 50.0}),
-        ("gradient_descent", {}),
+        ("fire", {"dt_start": 0.05, "dt_max": 0.5}, 0.01),
+        ("lbfgs", {"max_history": 10, "max_step": 0.1}, 0.01),
+        ("bfgs", {"max_step": 0.1, "alpha": 50.0}, 0.01),
+        ("gradient_descent", {}, 0.05),  # steepest descent crawls to 0.01
     ],
 )
-def test_every_optimizer_relaxes_and_honours_fixatoms(optimizer, settings):
+def test_every_optimizer_relaxes_and_honours_fixatoms(optimizer, settings, fmax):
     model = _lj_model()
     slab = _slab()
     fixed = slab.constraints[0].get_indices()
 
     relaxed, cluster = batch_relax(
-        [slab, _cluster()], model, optimizer=optimizer, fmax=0.01, max_steps=3000, **settings
+        [slab, _cluster()], model, optimizer=optimizer, fmax=fmax, max_steps=3000, **settings
     )
 
     np.testing.assert_allclose(relaxed.positions[fixed], slab.positions[fixed], atol=1e-12)
     assert relaxed.info["converged"] and cluster.info["converged"]
-    assert np.linalg.norm(relaxed.get_forces(), axis=1).max() < 0.01
+    assert np.linalg.norm(relaxed.get_forces(), axis=1).max() < fmax

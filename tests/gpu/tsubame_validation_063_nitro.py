@@ -1,6 +1,6 @@
 """Manual H100 check of UMA Nitro as the default; run only on a scheduled GPU node.
 
-Usage: python tests/tsubame_validation_063_nitro.py --output /absolute/temp/nitro
+Usage: python tests/gpu/tsubame_validation_063_nitro.py --output /absolute/temp/nitro
 
 Runs one fixed trajectory (rattled fcc Cu, ``task="omat"``) through the kit's
 default and the other fast presets, with ``"high-precision"`` (FP32

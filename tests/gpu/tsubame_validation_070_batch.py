@@ -2,8 +2,8 @@
 
 Usage::
 
-    python tests/tsubame_validation_070_batch.py --output /abs/out --backends sevennet,uma
-    python tests/tsubame_validation_070_batch.py --output /abs/out --benchmark sevennet
+    python tests/gpu/tsubame_validation_070_batch.py --output /abs/out --backends sevennet,uma
+    python tests/gpu/tsubame_validation_070_batch.py --output /abs/out --benchmark sevennet
 
 For every configuration it builds ``get_calculator(...)`` (ASE, one structure
 per call) and ``get_batch_calculator(...)`` (torch-sim, all structures in one

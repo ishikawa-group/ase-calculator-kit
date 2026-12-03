@@ -1,6 +1,6 @@
 """Manual CPU/H100 release checks; run only on a scheduled compute node.
 
-Usage: python tests/tsubame_validation_060.py --output /absolute/temp/review
+Usage: python tests/gpu/tsubame_validation_060.py --output /absolute/temp/review
 Every claimed check has an assertion. JSON is saved even on failure; failures exit 1.
 """
 from __future__ import annotations

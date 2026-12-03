@@ -1,6 +1,6 @@
 """Manual H100 check of the UMA fine-tunes; run only on a scheduled GPU node.
 
-Usage: python tests/tsubame_validation_064_finetunes.py --output /absolute/temp/ft
+Usage: python tests/gpu/tsubame_validation_064_finetunes.py --output /absolute/temp/ft
 
 For ``uma-s-1p2p1-ft-r2scan`` (rattled fcc Cu, its only task ``omat``) and
 ``uma-s-1p2p1-ft-d4rev`` (ethanol singlet and OH radical, its only task
