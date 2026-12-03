@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.7.0
+
+Batched energies, relaxations and MD on torch-sim; SevenNet uses FlashTP
+automatically (release preparation: 2026-12-03).
+
+- **`get_batch_calculator(name, **kwargs)`** builds the backend's own torch-sim
+  model from the same name and keywords as `get_calculator`, with the same
+  checks (SevenNet `modal="auto"`, UMA tasks and fine-tunes, MACE heads, the D3
+  policy table), all run before torch-sim is imported. Supported: `sevennet`,
+  `uma`/`fairchem` (fairchem's FP32 `"batch"` preset; `inference_settings=` is
+  refused), `esen`, `mattersim`, `nequip`, `mace` (in the MACE environment;
+  `accelerator` `"none"`/`"cueq"`/`"oeq"`) and `orb`. CHGNet, MatGL and the DFT
+  backends raise the new `BatchNotSupportedError` with the reason.
+- **`batch_singlepoint`, `batch_relax`, `batch_md` and `to_batch_state`** take and
+  return ASE `Atoms`: copies in input order with a `SinglePointCalculator`
+  (energy, forces, stress for periodic structures) and `info`, tags, masses and
+  constraints kept. They carry `FixAtoms` into torch-sim and refuse any other ASE
+  constraint, read and validate `atoms.info` charge/multiplicity for molecular
+  models, converge relaxations on `fmax` (`info["converged"]` per structure),
+  relax cells through torch-sim's Frechet filter, split inputs by `pbc`, and
+  size batches to GPU memory on CUDA. Plain `ts.optimize(system=atoms_list)`
+  drops FixAtoms and `atoms.info` and converges on energy (torch-sim 0.6.2).
+- The returned model refuses a molecular state without charge and spin; fairchem's
+  and MACE's torch-sim interfaces would otherwise compute a neutral system.
+- The helpers measure the GPU memory limit once per model, `pbc` and size range
+  and reuse it; `ts.optimize` alone probes two or three times per call, tens of
+  seconds each. The probe also treats Warp's "Failed to allocate" as running out
+  of memory, which torch-sim 0.6.0 (the version `[orb,batch]` gets) does not.
+- **Batch `dispersion=True` is the ASE path's D3**: torch-dftd's `DFTD3Module`
+  with the same parameters (float32, 14 Å, polynomial smoothing, BJ/zero) on the
+  whole batch, with torch-sim's GPU neighbour list. It matches
+  `TorchDFTD3Calculator` to float32 round-off (unit-tested); torch-sim's and
+  sevenn's batched D3 (≈50 Å hard cutoff) are deliberately not used.
+- **SevenNet `enable_flash` now defaults to `"auto"`** in `get_calculator` and
+  `get_batch_calculator`: FlashTP when the device is CUDA, `flashTP_e3nn` is
+  importable and neither cueq nor oeq is requested; plain e3nn otherwise, with
+  one warning on CUDA without FlashTP. `True` keeps 0.6.2's strict checks.
+  FlashTP still cannot be an extra (not on PyPI, no wheels, built against the
+  local torch/CUDA); the docs give the one-line build.
+- New `batch` extra, `torch-sim-atomistic>=0.6,<0.7`, also in `all`; pinned to
+  0.6.2 in `constraints.txt`. `[orb,batch]` resolves to torch-sim 0.6.0 because
+  orb-models 0.7.0 pins `nvalchemi-toolkit-ops<0.4`; CI checks that.
+  `device="mps"` is refused in batch mode until measured.
+- Docs: `docs/batch.md`; README, API, backends (FlashTP), devices and the
+  Japanese guide updated. Tests: `tests/test_batch_factory.py` (no torch),
+  `tests/test_batch_torchsim.py` (torch-sim, no weights; skipped in CI),
+  `tests/tsubame_validation_070_batch.py` (GPU parity and timings).
+
 ## 0.6.4
 
 Add fairchem-core 2.24's two UMA fine-tunes (release preparation: 2026-10-30).

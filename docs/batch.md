@@ -1,0 +1,163 @@
+# Batch mode (torch-sim)
+
+`get_calculator` returns an ASE calculator: one structure per call. When the
+work is **many independent structures** — scoring generated candidates,
+adsorbate × site relaxations, the same MD protocol on many cells — calling a
+GPU model once per structure leaves it mostly idle. Since 0.7.0 the kit can
+build the same model as a [torch-sim](https://github.com/TorchSim/torch-sim)
+model that evaluates a whole batch per call.
+
+Batch mode does not help **one large system** (a single 2000-atom MD cell
+already fills the GPU); keep `get_calculator` there.
+
+## Install
+
+Batch mode is the `batch` extra, next to the backend's own extra:
+
+```bash
+pip install "ase-calculator-kit[sevennet,batch,dispersion]"
+pip install "ase-calculator-kit[all]"        # all co-installable backends, D3 and batch
+```
+
+SevenNet's FlashTP kernels are used automatically on CUDA when installed
+(`enable_flash="auto"`, the default since 0.7.0). FlashTP is not on PyPI and
+cannot be an extra; build it once against the installed torch — see
+[SevenNet FlashTP](backends.md#sevennet-flashtp-enable_flash).
+
+## Quickstart
+
+```python
+from ase_calculator_kit import (
+    batch_md, batch_relax, batch_singlepoint, get_batch_calculator,
+)
+
+model = get_batch_calculator(
+    "sevennet", model="7net-omni", modal="matpes_pbe",
+    device="cuda", dispersion=True,
+)
+
+# Energies, forces, stresses
+results = batch_singlepoint(atoms_list, model)
+energies = [atoms.get_potential_energy() for atoms in results]
+
+# Relaxation to fmax (eV/Angstrom), FixAtoms respected
+relaxed = batch_relax(atoms_list, model, fmax=0.05, max_steps=1000)
+assert all(atoms.info["converged"] for atoms in relaxed)
+
+# Cell relaxation (fully periodic structures)
+bulk_relaxed = batch_relax(bulk_list, model, fmax=0.02, relax_cell=True)
+
+# The same MD protocol on every structure
+final = batch_md(atoms_list, model, temperature_K=300, steps=10_000,
+                 timestep_fs=1.0, ensemble="nvt_langevin", seed=0)
+```
+
+`get_batch_calculator` takes **the same name and keywords as
+`get_calculator`**, with the same validation: `modal="auto"`, UMA tasks and
+fine-tunes, MACE heads, and the D3 policy table. Every helper:
+
+- accepts one `Atoms` or a list of any sizes and compositions;
+- returns **copies in input order**, each with a `SinglePointCalculator`
+  holding energy, forces and — when the structure has a periodic axis —
+  stress, with `info`, tags, masses and constraints preserved;
+- sizes batches to GPU memory on CUDA (`autobatcher="auto"`), and puts all
+  structures in one batch on the CPU;
+- measures the GPU memory limit once (torch-sim runs the model on ever larger
+  copies until it runs out of memory, which takes tens of seconds) and keeps it
+  on the model, so later calls on structures of a similar size and the same
+  `pbc` skip the measurement;
+- splits inputs by `pbc` (torch-sim batches only equal `pbc`), so gas
+  molecules and slabs can be passed together.
+
+## Using torch-sim directly
+
+The returned model is a torch-sim `ModelInterface`, so it plugs into
+`ts.static`, `ts.optimize` and `ts.integrate`. Build the state with
+`to_batch_state` rather than passing `atoms_list` straight in:
+
+```python
+import torch_sim as ts
+from ase_calculator_kit import get_batch_calculator, to_batch_state
+
+model = get_batch_calculator("sevennet", modal="matpes_pbe", dispersion=True)
+state = to_batch_state(atoms_list, model)          # one pbc per state
+final = ts.optimize(
+    system=state, model=model, optimizer=ts.Optimizer.fire,
+    convergence_fn=ts.generate_force_convergence_fn(force_tol=0.05),
+    autobatcher=True,
+)
+relaxed = final.to_atoms()
+```
+
+Passing `atoms_list` to `ts.optimize` directly gets three things silently
+wrong (torch-sim 0.6.2):
+
+| What | Plain torch-sim | `to_batch_state` / `batch_*` |
+|---|---|---|
+| ASE `FixAtoms` | dropped — fixed layers move | carried over; any other ASE constraint is an error |
+| Convergence | energy change < 1e-3 eV by default | largest force < `fmax` (`batch_relax`) |
+| `atoms.info` charge/spin | not read; fairchem/MACE then compute a neutral system | read and validated per structure |
+
+The kit's model refuses to evaluate a molecular model (UMA/eSEN `omol`,
+MACE-OMOL/POLAR, OrbMol) on a state without charge and spin, so the third row
+fails loudly instead of returning plausible numbers. `final.to_atoms()` keeps
+only positions, cell and numbers; the `batch_*` helpers keep everything.
+
+## Backends
+
+| Backend | Batch | Notes |
+|---|:--:|---|
+| `sevennet` | ✅ | sevenn's `SevenNetModel`; FlashTP auto on CUDA |
+| `uma`, `fairchem` | ✅ | fairchem's `FairChemModel`, always the FP32 `"batch"` preset (Nitro assumes one fixed system); `inference_settings=` is refused |
+| `esen` | ✅ | OMol25 checkpoints; charge and spin required |
+| `mattersim` | ✅ | MatterSim's `TorchSimWrapper` |
+| `nequip` | ✅ | `NequIPTorchSimCalc` from the same pinned OAM package |
+| `mace` | ✅ | mace-torch's `MaceTorchSimModel`, in the MACE environment; `accelerator` is `"none"` (default), `"cueq"` or `"oeq"` |
+| `orb` | ✅ | OrbMol-v2, Python 3.12; installs with torch-sim **0.6.0** (see below) |
+| `chgnet`, `tensornet`, `matgl-chgnet` | ❌ | upstream ships no torch-sim interface: `BatchNotSupportedError` |
+| `vasp`, `qe`, `cp2k`, `pyscf`, `gpu4pyscf` | ❌ | DFT runs one structure at a time: `BatchNotSupportedError` |
+
+`orb-models` 0.7.0 pins `nvalchemi-toolkit-ops<0.4`, and torch-sim 0.6.1+
+requires `>=0.4`. The `batch` extra therefore admits torch-sim 0.6.0, and
+`pip install "ase-calculator-kit[orb,batch]"` resolves to it. torch-sim 0.6.0's
+memory probe recognises only PyTorch's "CUDA out of memory", so with OrbMol a
+plain `ts.optimize(..., autobatcher=True)` can stop on Warp's
+"Failed to allocate" instead of backing off. The `batch_*` helpers handle both
+messages; with torch-sim directly, pass
+`ts.InFlightAutoBatcher(model=model, oom_error_message=["CUDA out of memory", "Failed to allocate"])`.
+
+`device="mps"` is refused in batch mode until a batch run on Apple Silicon has
+been measured (see [Devices](devices.md)).
+
+## Dispersion
+
+`dispersion=True` adds **the same correction as `get_calculator`**: torch-dftd's
+D3 with the same parameters, float32, PFP's 14 Angstrom cutoff and polynomial
+smoothing by default, BJ or zero damping. The batch version evaluates the whole
+batch in one call and builds its neighbour list on the GPU with torch-sim; the
+ASE version builds it per structure on the CPU. Both enumerate the same pairs,
+so results agree to float32 round-off (`tests/test_batch_torchsim.py` pins
+this against `TorchDFTD3Calculator`). torch-sim's own `D3DispersionModel` and
+sevenn's `SevenNetD3Model` use a ~50 Angstrom hard cutoff, i.e. a different
+quantity, and are not used.
+
+## Charge and spin
+
+For molecular models every structure needs integer `atoms.info["charge"]` and
+`atoms.info["spin"]` (multiplicity 2S+1), as in ASE mode. MACE-POLAR also reads
+`atoms.info["external_field"]` (V/Angstrom; zero when absent). Inconsistent
+electron counts are refused before anything is evaluated.
+
+## What batch numbers are comparable to
+
+- SevenNet, MatterSim, NequIP, MACE, Orb: the ASE calculator with the same
+  arguments, to float32 round-off.
+- One exception, in ASE mode rather than batch mode: mace-torch's ASE
+  `MACECalculator` returns a wrong stress for a cell that is periodic in only
+  some directions (a slab, `pbc=(True, True, False)`). Batch mode agrees with
+  the finite-difference stress there; see
+  [Known upstream quirks](../AGENTS.md#known-upstream-quirks).
+- UMA/eSEN: `get_calculator(..., inference_settings="batch")`. The ASE default
+  (Nitro, TF32) differs at the reduced-precision level.
+
+Measured agreement and timings are in [Validation records](validation-records.md#070-batch-mode-tsubame4-h100).

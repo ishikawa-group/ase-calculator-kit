@@ -212,6 +212,7 @@ class KitBatchModel(ModelInterface):
         d3: TorchDFTD3BatchModel | None = None,
         requires_charge_spin: bool = False,
         extras: dict[str, str] | None = None,
+        molecule_cell_padding: float | None = None,
     ) -> None:
         super().__init__()
         self.base = base
@@ -220,6 +221,11 @@ class KitBatchModel(ModelInterface):
         self.requires_charge_spin = requires_charge_spin
         #: ``{torch-sim extras key: atoms.info key}`` read by to_batch_state.
         self.extras = dict(extras or {})
+        #: When set, to_batch_state gives a structure with no periodic axis and
+        #: a degenerate cell a placeholder box this much larger than the
+        #: molecule (Angstrom), without moving atoms. Only for upstream models
+        #: that need a finite cell even when nothing is periodic.
+        self.molecule_cell_padding = molecule_cell_padding
         self._device = base.device
         self._dtype = base.dtype
         self._memory_scales_with = getattr(base, "memory_scales_with", "n_atoms_x_density")
@@ -268,6 +274,7 @@ def wrap_batch_model(
     dispersion_cutoff_smoothing: str | None = None,
     requires_charge_spin: bool = False,
     extras: dict[str, str] | None = None,
+    molecule_cell_padding: float | None = None,
 ) -> KitBatchModel:
     """Combine an upstream torch-sim model with the kit's D3 and state checks."""
     d3 = None
@@ -296,4 +303,5 @@ def wrap_batch_model(
         d3=d3,
         requires_charge_spin=requires_charge_spin,
         extras=extras,
+        molecule_cell_padding=molecule_cell_padding,
     )

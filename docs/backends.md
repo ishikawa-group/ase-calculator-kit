@@ -147,31 +147,46 @@ Single-fidelity models such as `7net-0` do not take `modal`; pass `modal=None`.
 [FlashTP](https://github.com/SNU-ARC/flashTP) replaces SevenNet's channel-wise
 tensor products with fused, sparsity-aware CUDA kernels. It changes the kernels,
 not the model, so energies agree with the plain e3nn path to float32 round-off.
-It is not on PyPI; build it against the torch already in the environment, with
-a CUDA toolkit (nvcc) of 12 or newer that matches that torch:
+
+**Since 0.7.0 it is used automatically** (`enable_flash="auto"`, the default)
+whenever it can run: a CUDA device, `flashTP_e3nn` importable, and neither
+`enable_cueq` nor `enable_oeq` requested. Otherwise SevenNet runs plain e3nn;
+on CUDA without FlashTP the kit warns once with the install command. This
+applies to `get_calculator` and `get_batch_calculator` alike.
+
+**It cannot be installed by an extra.** FlashTP is not on PyPI and publishes
+no wheels; it is a CUDA extension that must be compiled against the torch
+already in the environment, and PyPI refuses a git URL as a dependency. Build
+it once, with an nvcc whose major version matches `torch.version.cuda`:
 
 ```bash
-module load cuda/12.8.0          # or any nvcc matching torch.version.cuda
+python -c "import torch; print(torch.version.cuda)"   # e.g. 13.0
+module load cuda/13.1.1                                # matching nvcc
 CUDA_ARCH_LIST="90" pip install --no-build-isolation \
     git+https://github.com/SNU-ARC/flashTP.git@v0.1.1
 ```
 
+`CUDA_ARCH_LIST="90"` targets H100; use your GPU's compute capability (e.g.
+`"80"` for A100). A FlashTP built for another architecture fails at the first
+evaluation; pass `enable_flash=False` on such a machine.
+
 ```python
 atoms.calc = get_calculator(
     "sevennet", model="7net-omni", modal="matpes_pbe",
-    device="cuda", enable_flash=True, dispersion=True,
+    device="cuda", dispersion=True,      # FlashTP engages if installed
 )
 ```
 
-sevenn answers a FlashTP request it cannot honour (package missing, no GPU)
-with a warning and quietly runs plain e3nn. Here the request is strict instead:
+`enable_flash=True` demands FlashTP. sevenn answers a FlashTP request it cannot
+honour (package missing, no GPU) with a warning and quietly runs plain e3nn, so
+the explicit request is strict instead:
 
-| Situation | Result |
-|---|---|
-| `flashTP_e3nn` not importable | `MissingDependencyError` with the install command, before the model loads |
-| `device` is not CUDA | `ValueError`, before the model loads |
-| `enable_cueq=True` or `enable_oeq=True` as well | `ValueError` (sevenn takes exactly one accelerator) |
-| Model built, but no `IrrepsScatterGatterFusedConvolution` layer in it | `RuntimeError` (sevenn fell back) |
+| Situation | `"auto"` (default) | `True` |
+|---|---|---|
+| `flashTP_e3nn` not importable | e3nn; one warning on CUDA | `MissingDependencyError` with the install command, before the model loads |
+| `device` is not CUDA | e3nn, silently | `ValueError`, before the model loads |
+| `enable_cueq=True` or `enable_oeq=True` as well | that accelerator, no FlashTP | `ValueError` (sevenn takes exactly one accelerator) |
+| Model built, but no `IrrepsScatterGatterFusedConvolution` layer in it | warning, e3nn | `RuntimeError` (sevenn fell back) |
 
 `dispersion=True` wraps the FlashTP model exactly like the plain one; the D3
 term is torch-dftd's and does not use FlashTP. `tests/tsubame_validation_062_flash.py`

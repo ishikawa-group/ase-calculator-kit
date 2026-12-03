@@ -24,7 +24,10 @@ pip install "ase-calculator-kit[esen]"        # same fairchem dependency
 # Several selected backends
 pip install "ase-calculator-kit[chgnet,mattersim]"
 
-# Every co-installable NNP backend and the optional D3 correction
+# Batched GPU evaluation (torch-sim), next to a backend
+pip install "ase-calculator-kit[sevennet,batch]"
+
+# Every co-installable NNP backend, the optional D3 correction and batch mode
 pip install "ase-calculator-kit[all]"
 
 # D3 correction without installing every NNP backend
@@ -65,6 +68,7 @@ compatibility is checked separately:
 | `pyscf`, `pyscf-dispersion` (Linux) | ✅ | ✅ | ✅ |
 | `gpu4pyscf-cuda12x` (Linux x86_64) | ✅ | ✅ | ❌ |
 | `orb` | ✅ | ⚠️ override | ⚠️ override |
+| `batch` (torch-sim) | ✅ | ✅ | ✅ |
 
 For `orb`, the cause is one line of
 upstream metadata rather than the model: `orb-models` pins `dm-tree==0.1.8`,

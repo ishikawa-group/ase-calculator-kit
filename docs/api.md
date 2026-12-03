@@ -129,7 +129,7 @@ any extra keywords to the underlying calculator.
 
 | `name` | Backend-specific keywords (defaults) |
 |---|---|
-| `sevennet` | `model="7net-omni"`, `modal="auto"`, `enable_cueq=False`, `enable_flash=False` |
+| `sevennet` | `model="7net-omni"`, `modal="auto"`, `enable_cueq=False`, `enable_flash="auto"` |
 | `chgnet` | `model=None` (bundled default), `checkpoint=None` (path to a `.pth`) |
 | `tensornet` | `model="matpes-pbe"` (or `"matpes-r2scan"`), `revision=None` (Hugging Face commit) |
 | `matgl-chgnet` | same model selectors; `revision=None` selects the frozen benchmark revision |
@@ -169,10 +169,28 @@ available_calculators()     # both of the above; available_models() is an alias
 attach_calculator(atoms, "uma", task="omat")  # sets atoms.calc, returns atoms
 ```
 
+### Batch mode
+
+```python
+from ase_calculator_kit import (
+    batch_md, batch_relax, batch_singlepoint, get_batch_calculator, to_batch_state,
+)
+
+model = get_batch_calculator("uma", task="omat", device="cuda")  # torch-sim model
+batch_singlepoint(atoms_list, model)                        # -> list[Atoms]
+batch_relax(atoms_list, model, fmax=0.05, relax_cell=False)  # info["converged"]
+batch_md(atoms_list, model, temperature_K=300, steps=1000, timestep_fs=1.0)
+state = to_batch_state(atoms_list, model)                    # for ts.optimize etc.
+```
+
+Same names and keywords as `get_calculator`; see [Batch mode](batch.md).
+
 ### Exceptions
 
 ```python
-from ase_calculator_kit import CalculatorKitError, DispersionError, MissingDependencyError
+from ase_calculator_kit import (
+    BatchNotSupportedError, CalculatorKitError, DispersionError, MissingDependencyError,
+)
 ```
 
 | Exception | Also a | Raised when |
@@ -180,6 +198,7 @@ from ase_calculator_kit import CalculatorKitError, DispersionError, MissingDepen
 | `CalculatorKitError` | `Exception` | Base class for everything below |
 | `MissingDependencyError` | `ImportError` | The backend package is not installed; the message names the extra to install |
 | `DispersionError` | `ValueError` | `dispersion=True` is not allowed for that model (see [Dispersion](dispersion.md)) |
+| `BatchNotSupportedError` | `NotImplementedError` | `get_batch_calculator` for a backend without batch mode (CHGNet, MatGL, DFT); the message says why |
 | `ValueError` | — | Unknown calculator name, unsupported `device`, or an incomplete DFT config |
 | `TypeError` | — | A DFT backend was given a keyword other than the three above, or `config=` was omitted |
 

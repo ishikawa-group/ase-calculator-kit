@@ -26,6 +26,11 @@ must invalidate the PySCF cache. atoms.info spin is multiplicity, YAML spin is 2
 PySCF runs in-process, so no external profile.command is required. Its optional
 extras stay outside `all`; CUDA 12 wheels target Linux x86_64 and Python 3.12/3.13.
 
+Since 0.7.0 `get_batch_calculator` returns the backend's own torch-sim model
+instead, wrapped in `KitBatchModel` (invariants 13-15). Its one piece of
+arithmetic is the user-authorized batched D3 adapter, which runs torch-dftd's
+existing module on a batch so that `dispersion=True` keeps one meaning.
+
 The explicit temporary exception is `matgl_chgnet.py`: a user-authorized,
 source-guarded, instance-local three-body gradient correction for MatGL 4.0.3.
 Replace it after validating upstream retrained CHGNet weights.
@@ -39,13 +44,19 @@ It retains the upstream full-PBC graph path and never changes model weights.
 src/ase_calculator_kit/
   __init__.py        public API surface; __all__ is the contract
   factory.py         get_calculator / get_mlip_calculator / get_dft_calculator,
-                     available_* helpers, DFT kwarg validation
+                     get_batch_calculator, available_* helpers, DFT kwarg validation
+  batch.py           batch_singlepoint / batch_relax / batch_md / to_batch_state
+                     (torch-sim runners; imports torch only inside the calls)
+  _torchsim.py       KitBatchModel (upstream torch-sim model + D3 + charge/spin
+                     guard) and TorchDFTD3BatchModel; imports torch_sim at top,
+                     so only ever imported lazily (backends/_batch.py)
   registry.py        name -> backend class maps (MLIP_BACKENDS, DFT_BACKENDS)
   device.py          resolve_device(): "auto"/"cuda"/"cpu"/"mps" + allow_mps gate
   dispersion.py      per-model D3 policy table, wrap_with_d3(), prechecks
   errors.py          CalculatorKitError, MissingDependencyError, DispersionError
   config.py          YAML load / deep_merge / resolve / write-resolved-config
-  backends/base.py   BaseBackend: every backend implements create_calculator()
+  backends/base.py   BaseBackend: every backend implements create_calculator();
+                     create_batch_model() defaults to BatchNotSupportedError
   backends/mlip/     chgnet.py matgl.py sevennet.py mattersim.py nequip.py fairchem.py
                      matgl_chgnet.py, _matgl_pbc.py (MatGL compatibility adapters)
                      orb.py (OrbMol-v2; outside `all` — invariant 11)
@@ -156,6 +167,42 @@ These are deliberate design decisions, not oversights.
     add. `mace_polar` is imported only on the polar path, so an install predating
     it reports a missing mace-torch rather than a missing MACE-MP.
 
+13. **Batch mode wraps upstream torch-sim models; it adds no model physics.**
+    Since 0.7.0 `get_batch_calculator` returns `KitBatchModel` around the
+    backend's *own* torch-sim interface (`sevenn.torchsim`,
+    `fairchem.core.calculate.torchsim_interface`, `mattersim.torchsim`,
+    `nequip.integrations.torchsim`, `mace.calculators.mace_torchsim`,
+    `orb_models...orb_torchsim`). A backend without one (CHGNet, MatGL) raises
+    `BatchNotSupportedError` naming the reason; do not write a torch-sim model
+    for it here. Each `create_batch_model()` must run the same selection checks
+    as its `create_calculator()` (modal/task/head resolution, D3 policy, FlashTP)
+    *before* importing torch-sim or loading weights.
+14. **Batch `dispersion=True` is the ASE path's D3, not a new one.**
+    `TorchDFTD3BatchModel` evaluates torch-dftd's `DFTD3Module` (same params,
+    float32, bidirectional, 14 Å + poly by default) on the batch with a
+    `torchsim_nl` neighbour list. torch-sim's `D3DispersionModel` and sevenn's
+    `SevenNetD3Model` use a ~50 Å hard cutoff — a different quantity — so do not
+    swap them in for speed. `tests/test_batch_torchsim.py` pins the parity.
+15. **Batch helpers never drop information silently.** torch-sim's
+    `atoms_to_state` drops ASE constraints and `atoms.info`, and `ts.optimize`
+    converges on energy by default. `to_batch_state` carries `FixAtoms`, refuses
+    every other ASE constraint, and validates charge/multiplicity for molecular
+    models; `KitBatchModel.forward` refuses a molecular state without them
+    (fairchem/MACE fill 0 silently); `batch_relax` converges on force.
+    Returned `Atoms` are copies of the inputs with results attached. With
+    `autobatcher` true the helpers measure GPU memory once with
+    `BinningAutoBatcher` (`_memory_limit` in `batch.py`) and cache the limit on
+    the model per pbc and metric range: `ts.optimize` would otherwise probe two
+    or three times per call (about 40 s each on an H100). The probe passes both
+    OOM messages and empties the CUDA cache itself because orb's torch-sim
+    0.6.0 does neither.
+16. **SevenNet `enable_flash` defaults to `"auto"`** (user decision for 0.7.0):
+    FlashTP when CUDA + `flashTP_e3nn` + no cueq/oeq, else e3nn, with one
+    warning on CUDA without FlashTP. `True` keeps the strict 0.6.2 checks. A
+    FlashTP fallback under `"auto"` warns; under `True` it raises. FlashTP can
+    never be an extra (PyPI forbids direct references; it needs a local nvcc
+    build), so do not try to add one.
+
 ## Conventions
 
 - Python `>=3.12`, with no upper bound — see invariant 10. `from __future__
@@ -192,6 +239,17 @@ uv pip install --python .venv-orb/bin/python -e ".[orb,dev]" -c constraints.txt
 python -m venv .venv-mace
 .venv-mace/bin/pip install -e ".[mace,dispersion,dev]" -c constraints.txt
 .venv-mace/bin/pytest -m slow -k mace
+
+# Batch mode: test_batch_torchsim.py runs only where torch-sim is installed
+# (CI has none, so there it skips). It needs no weights.
+uv venv .venv-batch && uv pip install --python .venv-batch/bin/python \
+    -e ".[sevennet,dispersion,batch,dev]" -c constraints.txt
+.venv-batch/bin/pytest tests/test_batch_torchsim.py tests/test_batch_factory.py
+# orb + batch needs torch-sim 0.6.0 (orb-models pins nvalchemi-toolkit-ops<0.4),
+# so drop constraints.txt's torch-sim line for that environment:
+grep -v '^torch-sim-atomistic==' constraints.txt > /tmp/c-orb.txt
+uv pip install --python .venv-orb/bin/python -e ".[orb,batch,dev]" -c /tmp/c-orb.txt
+# GPU parity and timings: tests/tsubame_validation_070_batch.py
 ```
 
 - `addopts = "-m 'not slow'"` in `pyproject.toml` deselects the slow suite by
@@ -250,6 +308,19 @@ Three things make this go wrong, and all three have happened here:
    and never changes, so it needs no per-release edit.
 
 ## Known upstream quirks
+
+- **mace-torch's ASE `MACECalculator` stress is wrong for partly periodic
+  cells.** Measured 2026-12-04 (mace-torch 0.3.16, MACE-MH-1, CPU) on a Pt36
+  slab with O and CO (`fcc111` vacuum 8 Å), `pbc=(True, True, False)`: every
+  component of the ASE stress is the finite-difference stress `(1/V)
+  dE/d(strain)` divided by the same factor, 23.3 (zz: -0.0159 vs -0.369 eV/Å³),
+  i.e. it is normalised by another volume. With `pbc=True` on the same cell
+  ASE, batch and finite difference agree. The torch-sim path
+  (`MaceTorchSimModel`, batch mode) agrees with the finite difference in both
+  cases, so batch-vs-ASE parity checks for MACE slabs must compare stress
+  against finite differences, as `tests/tsubame_validation_070_batch.py` does.
+  Not fixed here (upstream physics, invariant 1); report upstream before
+  patching.
 
 - **UMA's default is Nitro, which is TF32; `"high-precision"` is the FP32
   path.** Since 0.6.3 (fairchem-core 2.24) the kit passes `"nitro"`, and

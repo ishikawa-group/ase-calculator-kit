@@ -62,8 +62,8 @@ _INSTALL_NOTES = {
 _DIRECT_INSTALLS = {
     # FlashTP (SevenNet's fused tensor products) is a CUDA extension compiled
     # against the torch already installed, hence --no-build-isolation; it needs
-    # a CUDA toolkit (nvcc) >= 12 matching that torch. CUDA_ARCH_LIST="90"
-    # pins the build to H100 when the build host has no GPU.
+    # a CUDA toolkit (nvcc) whose major version matches torch.version.cuda.
+    # CUDA_ARCH_LIST="90" pins the build to H100 when the build host has no GPU.
     "flashTP_e3nn": (
         "pip install --no-build-isolation "
         "git+https://github.com/SNU-ARC/flashTP.git@v0.1.1"

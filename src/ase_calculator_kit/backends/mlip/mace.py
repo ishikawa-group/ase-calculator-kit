@@ -625,4 +625,9 @@ class MACEBackend(BaseBackend):
             dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
             requires_charge_spin=molecular,
             extras=extras or None,
+            # mace-torch's torch-sim path builds PolarMACE's k-grid from the
+            # cell even when nothing is periodic, and a zero cell gives NaN
+            # bounds. With pbc=False the energy does not depend on the cell
+            # (measured: zero, 20 and 40 Angstrom boxes agree exactly in ASE).
+            molecule_cell_padding=20.0 if is_polar else None,
         )

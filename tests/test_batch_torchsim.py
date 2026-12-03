@@ -227,3 +227,51 @@ def test_d3_is_added_to_the_base_model():
 
     for key in ("energy", "forces", "stress"):
         torch.testing.assert_close(total[key], base[key] + extra[key])
+
+
+def test_placeholder_box_for_models_that_need_a_cell():
+    """MACE-POLAR needs a finite cell even with pbc=False; atoms must not move."""
+    from torch_sim.models.lennard_jones import LennardJonesModel
+
+    base = LennardJonesModel(sigma=2.3, epsilon=0.05, cutoff=6.0, dtype=torch.float64)
+    model = KitBatchModel(base, settings={}, molecule_cell_padding=20.0)
+    cluster = _cluster()
+
+    state = to_batch_state([cluster], model)
+    np.testing.assert_allclose(state.positions.numpy(), cluster.positions)
+    assert abs(torch.linalg.det(state.row_vector_cell[0]).item()) > 20.0**3
+
+    (result,) = batch_singlepoint([cluster], model)
+    assert result.cell.volume == 0.0
+    plain = batch_singlepoint([cluster], _lj_model())[0]
+    assert result.get_potential_energy() == pytest.approx(plain.get_potential_energy())
+
+
+def test_gpu_memory_is_measured_once_per_pbc_and_size_range(monkeypatch):
+    """torch-sim's OOM probe takes tens of seconds; repeat calls must reuse it."""
+    import torch_sim.autobatching as autobatching
+
+    calls = []
+
+    def fake_probe(state, model, **kwargs):
+        calls.append(state.n_atoms)
+        return 64
+
+    monkeypatch.setattr(autobatching, "determine_max_batch_size", fake_probe)
+    model = _lj_model()
+    small = [_bulk(), _bulk()]
+
+    batch_singlepoint(small, model, autobatcher=True)
+    measured = len(calls)
+    assert measured > 0
+    batch_relax(small, model, autobatcher=True, max_steps=3)
+    batch_md(small, model, autobatcher=True, temperature_K=100, steps=2, seed=0)
+    assert len(calls) == measured  # same pbc and sizes: reused, not re-probed
+
+    batch_singlepoint([_cluster()], model, autobatcher=True)  # other pbc
+    assert len(calls) > measured
+    measured = len(calls)
+
+    big = _bulk().repeat((2, 1, 1))  # outside the measured size range
+    batch_singlepoint([big], model, autobatcher=True)
+    assert len(calls) > measured

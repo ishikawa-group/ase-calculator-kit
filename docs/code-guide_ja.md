@@ -1,8 +1,9 @@
 # コードを読むためのガイド
 
 このパッケージは「ASEの構造に、指定した計算器を取り付ける」処理だけを担当します。
-エネルギーや力を独自に再計算・変換する層ではありません。返り値は常に標準の
-`ase.calculators.calculator.Calculator`です。
+エネルギーや力を独自に再計算・変換する層ではありません。`get_calculator`の返り値は常に標準の
+`ase.calculators.calculator.Calculator`です。0.7.0からは、多数の構造をまとめて計算する
+`get_batch_calculator`も同じ名前・キーワードで使えます（返り値はtorch-simのモデル）。
 
 ## 入口から計算まで
 
@@ -29,6 +30,9 @@ YAMLで明示します。最終的に使われた条件は`write_resolved_config
 - `device.py`: `auto`をcpu/cuda/mpsのいずれかへ解決する。
 - `dispersion.py`: 学習参照汎関数とD3二重計上防止の唯一の実装。
 - `docs/models.md`: `dispersion.py`の化学的根拠を人が確認する表。
+- `batch.py`: `batch_singlepoint` / `batch_relax` / `batch_md` / `to_batch_state`。
+- `_torchsim.py`: 上流のtorch-simモデルを包む`KitBatchModel`と、バッチ版D3。torchを
+  importするので、必要になったときだけ`backends/_batch.py`経由で読み込む。
 
 ## 化学的に重要な約束
 
@@ -354,3 +358,31 @@ ASEは常にGET_STRESSするため、応力を無効にすると0またはshell�
 詳しい制約と雛形は[CP2Kガイド](cp2k.md)を参照。
 実機CP2K検証はTSUBAMEで別途行う。速いテストは偽の計算機と偽shellを使い、
 slow H2テストは実行ファイル/データのテスト用環境変数が無ければskipする。
+
+## バッチ計算（torch-sim、0.7.0）
+
+`get_batch_calculator(name, **kwargs)`は、各backendの`create_batch_model()`を呼びます。
+中身は上流パッケージが自分で持っているtorch-simインターフェース（`sevenn.torchsim`、
+fairchemの`FairChemModel`、MatterSim、NequIP、MACE、orb）で、このパッケージは選択・検証と、
+次の3点だけを足します。
+
+1. **D3はASE版と同じもの。** `TorchDFTD3BatchModel`はtorch-dftdの`DFTD3Module`を
+   そのまま使い、近接リストだけをtorch-simのGPU版（`torchsim_nl`）に替えています。
+   torch-simの`D3DispersionModel`やsevennの`SevenNetD3Model`はcutoffが約50 Åで平滑化もなく、
+   14 Å・poly平滑化の`get_calculator`とは別の量になるので使いません。
+2. **charge/spinを黙って落とさない。** torch-simは`atoms.info`を読まず、fairchemやMACEの
+   torch-simインターフェースは欠けたchargeを0にして計算してしまいます。分子モデルでは
+   `KitBatchModel.forward`がchargeとspinの無いstateを拒否し、`to_batch_state`が
+   `atoms.info`から読み、電子数との整合も確認します。
+3. **FixAtomsを黙って落とさない。** torch-simの`atoms_to_state`はASEの拘束を捨てるので、
+   `to_batch_state`が`FixAtoms`をtorch-simの`FixAtoms`へ写し、それ以外の拘束はエラーにします。
+   `batch_relax`はtorch-simの既定（エネルギー差1e-3 eV）ではなく、最大力`fmax`で収束を判定します。
+
+上流にtorch-simインターフェースが無いCHGNet・MatGLとDFTは`BatchNotSupportedError`で、
+理由を書いて拒否します。orb-models 0.7.0は`nvalchemi-toolkit-ops<0.4`を固定しているため、
+torch-sim 0.6.0とだけ共存でき、`batch` extraの下限を0.6.0にしているのはこのためです。
+
+SevenNetの`enable_flash`は0.7.0から`"auto"`が既定です。CUDAで`flashTP_e3nn`が入っていれば
+FlashTPを使い、無ければe3nnで計算します（CUDAで未導入なら一度だけ警告）。FlashTPはPyPIに無く、
+手元のtorch/CUDAに合わせてビルドする必要があるため、extraでは自動インストールできません。
+

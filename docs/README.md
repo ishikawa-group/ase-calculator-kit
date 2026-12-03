@@ -3,6 +3,7 @@
 - [Getting started](getting-started.md): installation, extras, Python versions and separate environments
 - [API and complete examples](api.md): MLIP keywords and DFT configuration
 - [Backends](backends.md): model, head, task and accelerator selection
+- [Batch mode](batch.md): torch-sim single points, relaxations and MD on many structures
 - [Molecular inputs](molecular.md): charge, multiplicity, field and state caches
 - [Dispersion](dispersion.md) and [per-model policy](models.md)
 - [Devices](devices.md): measured Apple Silicon support

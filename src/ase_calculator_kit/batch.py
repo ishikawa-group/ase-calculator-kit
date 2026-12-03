@@ -92,9 +92,72 @@ def _group_by_pbc(atoms_list: list[Atoms]) -> list[list[int]]:
 def _resolve_autobatcher(autobatcher: Any, model) -> Any:
     if isinstance(autobatcher, str):
         if autobatcher != "auto":
-            raise ValueError(f"autobatcher must be 'auto', a bool or a torch-sim autobatcher, got {autobatcher!r}.")
+            raise ValueError(
+                "autobatcher must be 'auto', a bool or a torch-sim autobatcher, "
+                f"got {autobatcher!r}."
+            )
         return model.device.type == "cuda"
     return autobatcher
+
+
+def _autobatcher(ts, model, state, autobatcher: Any, *, in_flight: bool) -> Any:
+    """Turn ``autobatcher=True`` into a torch-sim batcher with a known memory limit.
+
+    torch-sim sizes batches by running the model on ever larger copies of the
+    smallest and largest structure until the GPU runs out of memory. That takes
+    tens of seconds, and ``ts.optimize`` alone does it two or three times per
+    call. Here it is done once, with ``BinningAutoBatcher``, and the limit is
+    kept on the model per pbc, then reused while later inputs stay within the
+    measured size range (torch-sim's ``memory_scales_with`` metric). Inputs
+    outside that range are measured again. A torch-sim autobatcher passed in is
+    used as it is.
+    """
+    batching = _resolve_autobatcher(autobatcher, model)
+    if batching is not True:
+        return batching
+    cls = ts.InFlightAutoBatcher if in_flight else ts.BinningAutoBatcher
+    return cls(
+        model=model,
+        memory_scales_with=model.memory_scales_with,
+        max_memory_scaler=_memory_limit(ts, model, state),
+    )
+
+
+def _memory_limit(ts, model, state) -> float:
+    metrics = ts.autobatching.calculate_memory_scalers(state, model.memory_scales_with)
+    low, high = min(metrics), max(metrics)
+    key = tuple(bool(p) for p in np.atleast_1d(state.pbc.detach().cpu().numpy()))
+    cache = getattr(model, "_kit_memory_limits", None)
+    if not isinstance(cache, dict):
+        cache = {}
+        try:
+            model._kit_memory_limits = cache
+        except (AttributeError, TypeError):  # a model that refuses new attributes
+            pass
+    known = cache.get(key)
+    if known is not None and known[1] <= low and high <= known[2]:
+        return known[0]
+    probe = ts.BinningAutoBatcher(
+        model=model,
+        memory_scales_with=model.memory_scales_with,
+        max_memory_padding=0.9,  # what torch-sim's own runners use
+        # torch-sim 0.6.0 (the version orb-models allows) recognises only the
+        # first message; Warp's neighbour lists report "Failed to allocate".
+        oom_error_message=["CUDA out of memory", "Failed to allocate"],
+    )
+    try:
+        limit = float(probe.load_states(state))
+    finally:
+        # Hand the memory the probe left cached back to the device, so Warp's
+        # separate allocator is not starved on the next call (torch-sim 0.6.2
+        # does this itself; 0.6.0 does not).
+        import torch
+
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+            torch.cuda.empty_cache()
+    cache[key] = (limit, low, high)
+    return limit
 
 
 def to_batch_state(atoms: Atoms | Sequence[Atoms], model):
@@ -123,6 +186,7 @@ def to_batch_state(atoms: Atoms | Sequence[Atoms], model):
         )
     extras = dict(getattr(model, "extras", None) or {})
     needs_state = bool(getattr(model, "requires_charge_spin", False))
+    padding = getattr(model, "molecule_cell_padding", None)
 
     prepared: list[Atoms] = []
     fixed: list[int] = []
@@ -132,6 +196,9 @@ def to_batch_state(atoms: Atoms | Sequence[Atoms], model):
         copy = item.copy()
         copy.set_constraint()
         copy.calc = None
+        if padding is not None and not copy.pbc.any() and abs(copy.cell.volume) < 1e-8:
+            extent = copy.positions.max(axis=0) - copy.positions.min(axis=0)
+            copy.set_cell(np.diag(extent + padding), scale_atoms=False)
         if needs_state:
             try:
                 electronic = _extract_molecular_state(item)
@@ -206,7 +273,9 @@ def batch_singlepoint(
     autobatcher:
         ``"auto"`` (default) sizes batches to GPU memory on CUDA and puts
         everything in one batch on the CPU; ``True``/``False`` or a torch-sim
-        ``BinningAutoBatcher`` are passed through.
+        ``BinningAutoBatcher`` are accepted too. The GPU memory limit is
+        measured once and kept on the model, so later calls on structures of a
+        similar size skip the measurement (tens of seconds).
 
     Returns
     -------
@@ -216,11 +285,11 @@ def batch_singlepoint(
     """
     torch, ts = _torch_sim()
     atoms_list = _as_list(atoms)
-    batching = _resolve_autobatcher(autobatcher, model)
     out: list[Atoms | None] = [None] * len(atoms_list)
     for group in _group_by_pbc(atoms_list):
         members = [atoms_list[i] for i in group]
         state = to_batch_state(members, model)
+        batching = _autobatcher(ts, model, state, autobatcher, in_flight=False)
         props = ts.static(state, model, autobatcher=batching)
         for k, index in enumerate(group):
             prop = props[k]
@@ -285,7 +354,6 @@ def batch_relax(
     atoms_list = _as_list(atoms)
     if relax_cell and not all(item.pbc.all() for item in atoms_list):
         raise ValueError("relax_cell=True needs fully periodic structures (pbc on all three axes).")
-    batching = _resolve_autobatcher(autobatcher, model)
     method = ts.Optimizer(optimizer)
     convergence = ts.generate_force_convergence_fn(
         force_tol=fmax, include_cell_forces=relax_cell
@@ -296,6 +364,7 @@ def batch_relax(
     for group in _group_by_pbc(atoms_list):
         members = [atoms_list[i] for i in group]
         state = to_batch_state(members, model)
+        batching = _autobatcher(ts, model, state, autobatcher, in_flight=True)
         final = ts.optimize(
             state,
             model,
@@ -380,7 +449,6 @@ def batch_md(
             "trajectory_reporter needs structures that share one pbc; run "
             "batch_md once per pbc group."
         )
-    batching = _resolve_autobatcher(autobatcher, model)
     integrator = ts.Integrator(ensemble)
 
     out: list[Atoms | None] = [None] * len(atoms_list)
@@ -389,6 +457,7 @@ def batch_md(
         state = to_batch_state(members, model)
         if seed is not None:
             state.rng = seed
+        batching = _autobatcher(ts, model, state, autobatcher, in_flight=False)
         final = ts.integrate(
             state,
             model,
