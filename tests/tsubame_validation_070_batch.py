@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 import traceback
 from importlib.metadata import PackageNotFoundError, version
@@ -63,6 +64,8 @@ def _versions() -> dict:
             out[name] = version(name)
         except PackageNotFoundError:
             pass
+    # The tree is copied to the GPU node without .git; run.sh exports the hash.
+    out["git_commit"] = os.environ.get("AKIT_COMMIT", "unknown")
     return out
 
 
@@ -295,12 +298,17 @@ def benchmark(backend: str, kwargs: dict, ase_extra: dict, device: str, n_single
     record: dict = {"backend": backend, "label": f"benchmark {kwargs}", "checks": [], "failures": []}
     model = get_batch_calculator(backend, device=device, **kwargs)
     calc = get_calculator(backend, device=device, **kwargs, **ase_extra)
-    warm = _benchmark_slabs(4)
-    batch_singlepoint(warm, model)
-    _ase_reference(calc, warm[0])
-
     slabs = _benchmark_slabs(n_single)
+    _ase_reference(calc, slabs[0])  # warm-up: weights, kernels, compilation
+
+    # The first batch call measures GPU memory (torch-sim's OOM probe), which
+    # the model then keeps; time it separately from a repeat call.
     torch.cuda.synchronize()
+    start = time.perf_counter()
+    batch_singlepoint(slabs, model)
+    torch.cuda.synchronize()
+    record["batch_singlepoint_first_call_s"] = time.perf_counter() - start
+
     start = time.perf_counter()
     for atoms in slabs:
         _ase_reference(calc, atoms)
@@ -331,6 +339,9 @@ def benchmark(backend: str, kwargs: dict, ase_extra: dict, device: str, n_single
     record["n_relax"] = n_relax
     record["batch_relax_converged"] = int(sum(a.info["converged"] for a in relaxed))
     record["speedup_singlepoint"] = record["ase_singlepoint_s"] / record["batch_singlepoint_s"]
+    record["speedup_singlepoint_first_call"] = (
+        record["ase_singlepoint_s"] / record["batch_singlepoint_first_call_s"]
+    )
     record["speedup_relax"] = record["ase_relax_s"] / record["batch_relax_s"]
     record["checks"].append({"name": "benchmark relaxations converged", "ok": record["batch_relax_converged"] == n_relax})
     if record["batch_relax_converged"] != n_relax:

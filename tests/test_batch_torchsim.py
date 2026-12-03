@@ -272,6 +272,25 @@ def test_gpu_memory_is_measured_once_per_pbc_and_size_range(monkeypatch):
     assert len(calls) > measured
     measured = len(calls)
 
-    big = _bulk().repeat((2, 1, 1))  # outside the measured size range
+    big = _bulk().repeat((2, 1, 1))  # twice the metric: outside the band
     batch_singlepoint([big], model, autobatcher=True)
     assert len(calls) > measured
+
+
+def test_relaxed_structures_reuse_the_memory_measurement(monkeypatch):
+    """A slab's metric follows its bounding box, which relaxation changes."""
+    import torch_sim.autobatching as autobatching
+
+    calls = []
+    monkeypatch.setattr(
+        autobatching, "determine_max_batch_size",
+        lambda state, model, **kwargs: calls.append(state.n_atoms) or 64,
+    )
+    model = _lj_model()
+    inputs = [_slab(), _slab()]
+    inputs[1].rattle(0.2, seed=7)
+
+    relaxed = batch_relax(inputs, model, autobatcher=True, fmax=0.05, max_steps=200)
+    measured = len(calls)
+    batch_singlepoint(relaxed, model, autobatcher=True)
+    assert len(calls) == measured

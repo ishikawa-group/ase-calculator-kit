@@ -192,7 +192,9 @@ These are deliberate design decisions, not oversights.
     Returned `Atoms` are copies of the inputs with results attached. With
     `autobatcher` true the helpers measure GPU memory once with
     `BinningAutoBatcher` (`_memory_limit` in `batch.py`) and cache the limit on
-    the model per pbc and metric range: `ts.optimize` would otherwise probe two
+    the model per pbc, reused within 25 % of the measured metric range (a
+    slab's metric follows its bounding box, so relaxed outputs never match
+    exactly): `ts.optimize` would otherwise probe two
     or three times per call (about 40 s each on an H100). The probe passes both
     OOM messages and empties the CUDA cache itself because orb's torch-sim
     0.6.0 does neither.

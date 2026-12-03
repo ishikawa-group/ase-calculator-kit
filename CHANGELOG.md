@@ -24,8 +24,8 @@ automatically (release preparation: 2026-12-03).
   drops FixAtoms and `atoms.info` and converges on energy (torch-sim 0.6.2).
 - The returned model refuses a molecular state without charge and spin; fairchem's
   and MACE's torch-sim interfaces would otherwise compute a neutral system.
-- The helpers measure the GPU memory limit once per model, `pbc` and size range
-  and reuse it; `ts.optimize` alone probes two or three times per call, tens of
+- The helpers measure the GPU memory limit once per model and `pbc` and reuse it
+  for inputs within 25 % of the measured size range; `ts.optimize` alone probes two or three times per call, tens of
   seconds each. The probe also treats Warp's "Failed to allocate" as running out
   of memory, which torch-sim 0.6.0 (the version `[orb,batch]` gets) does not.
 - **Batch `dispersion=True` is the ASE path's D3**: torch-dftd's `DFTD3Module`

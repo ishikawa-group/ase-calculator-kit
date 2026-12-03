@@ -64,8 +64,9 @@ fine-tunes, MACE heads, and the D3 policy table. Every helper:
   structures in one batch on the CPU;
 - measures the GPU memory limit once (torch-sim runs the model on ever larger
   copies until it runs out of memory, which takes tens of seconds) and keeps it
-  on the model, so later calls on structures of a similar size and the same
-  `pbc` skip the measurement;
+  on the model, so later calls with the same `pbc` on structures within 25 % of
+  the measured size range (relaxed outputs, the next batch of candidates) skip
+  the measurement;
 - splits inputs by `pbc` (torch-sim batches only equal `pbc`), so gas
   molecules and slabs can be passed together.
 

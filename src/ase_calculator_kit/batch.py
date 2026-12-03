@@ -107,9 +107,9 @@ def _autobatcher(ts, model, state, autobatcher: Any, *, in_flight: bool) -> Any:
     smallest and largest structure until the GPU runs out of memory. That takes
     tens of seconds, and ``ts.optimize`` alone does it two or three times per
     call. Here it is done once, with ``BinningAutoBatcher``, and the limit is
-    kept on the model per pbc, then reused while later inputs stay within the
-    measured size range (torch-sim's ``memory_scales_with`` metric). Inputs
-    outside that range are measured again. A torch-sim autobatcher passed in is
+    kept on the model per pbc, then reused while later inputs stay within 25 %
+    of the measured size range (torch-sim's ``memory_scales_with`` metric).
+    Inputs outside it are measured again. A torch-sim autobatcher passed in is
     used as it is.
     """
     batching = _resolve_autobatcher(autobatcher, model)
@@ -121,6 +121,9 @@ def _autobatcher(ts, model, state, autobatcher: Any, *, in_flight: bool) -> Any:
         memory_scales_with=model.memory_scales_with,
         max_memory_scaler=_memory_limit(ts, model, state),
     )
+
+
+_MEMORY_BAND = 1.25
 
 
 def _memory_limit(ts, model, state) -> float:
@@ -135,8 +138,18 @@ def _memory_limit(ts, model, state) -> float:
         except (AttributeError, TypeError):  # a model that refuses new attributes
             pass
     known = cache.get(key)
-    if known is not None and known[1] <= low and high <= known[2]:
-        return known[0]
+    if known is not None:
+        limit, measured_low, measured_high = known
+        # The metric of a slab or molecule follows its bounding box, so a
+        # relaxed or freshly generated structure never lands exactly inside
+        # the measured range. Within this band it is the same kind of input;
+        # the band is relative to the measured range, so it cannot drift.
+        if (
+            measured_low / _MEMORY_BAND <= low
+            and high <= measured_high * _MEMORY_BAND
+            and high <= limit
+        ):
+            return limit
     probe = ts.BinningAutoBatcher(
         model=model,
         memory_scales_with=model.memory_scales_with,
@@ -274,8 +287,9 @@ def batch_singlepoint(
         ``"auto"`` (default) sizes batches to GPU memory on CUDA and puts
         everything in one batch on the CPU; ``True``/``False`` or a torch-sim
         ``BinningAutoBatcher`` are accepted too. The GPU memory limit is
-        measured once and kept on the model, so later calls on structures of a
-        similar size skip the measurement (tens of seconds).
+        measured once and kept on the model, so later calls with the same pbc
+        on structures within 25 % of the measured size skip the measurement
+        (tens of seconds).
 
     Returns
     -------
