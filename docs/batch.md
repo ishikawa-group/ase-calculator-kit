@@ -10,9 +10,10 @@ model that evaluates a whole batch per call.
 Batch mode does not help **one large system** (a single 2000-atom MD cell
 already fills the GPU); keep `get_calculator` there. How much it helps depends
 on the model: for 256 single points and 64 relaxations of 37-atom slabs on an
-H100 MIG slice, SevenNet + D3 ran 12.5× and 7.3× faster than one ASE call per
-structure, and UMA + D3 5.0× and 3.4×. The first call includes choosing the
-batch size, about 4 s, and was still 2.2–2.5× faster than the ASE loop
+H100 MIG slice, SevenNet + D3 ran 8–10× and 5–7× faster than one ASE call per
+structure, and UMA + D3 3.6–5.5× and 2.3–3.6× (the range is the speed of the
+CPU driving the ASE loop on different nodes). The first call learns the batch
+size while computing and was only about 1 s slower than a repeat
 ([Validation records](validation-records.md#throughput)).
 
 ## Install
@@ -81,23 +82,31 @@ fine-tunes, MACE heads, and the D3 policy table. Every helper:
 Bigger batches are faster only up to a point, and a full GPU is not the
 goal. On an H100 MIG slice, UMA took 70 ms for one 37-atom slab, 15 ms per
 slab in a batch of 8 and 12 ms from 32 on, while its memory kept growing with
-the batch. The helpers therefore time the largest structure of the input in
-batches of 1, 2, 4, ... copies (ending at the input's size) and take the
-smallest size within 2 % of the fastest, never more than
-`max_memory_fraction` of the GPU memory free at that moment (0.7 by default,
-at most 0.95). The search stops as soon as a doubling gains less than 3 %;
-it took about 4 s for SevenNet and for UMA, which settled on 64–128 and 32–64
-slabs per batch. The choice is kept on the model per `pbc`, so later calls
-with structures within 25 % of the measured size (relaxed outputs, the next
-batch of candidates) start at once.
+the batch. The helpers therefore look for the smallest batch within 2 % of the
+fastest, among sizes whose measured memory stayed under `max_memory_fraction`
+of the GPU memory free at that moment (0.7 by default, at most 0.95; a single
+structure larger than that still runs, on its own). Sizes double until a
+doubling gains less than 3 %. The choice is kept on the model per `pbc`, so
+later calls with structures within 25 % of the measured size (relaxed outputs,
+the next batch of candidates) are packed at once.
 
-- `batch_singlepoint` packs the structures into batches and calls the model
-  directly. Going through `ts.static` recomputed torch-sim's memory metric on
-  the GPU at every call, which cost as much as SevenNet's forward pass.
-- `batch_relax` refills the batch as structures converge (torch-sim's
-  `InFlightAutoBatcher` under the chosen size), so slow structures do not
-  hold up the rest.
-- `batch_md` packs once: every structure runs the same number of steps.
+- `batch_singlepoint` learns the size while computing: the structures, largest
+  first, run in batches of 1, 1, 2, 2, 4, 4, ... (the first of each pair warms
+  the size up, the second is timed), every result is kept, and the rest is
+  packed at the chosen size. Finding the size therefore costs only the small
+  batches at the start, and the calculation starts at once. Since a larger
+  batch costs nothing here, one size that is not faster is forgiven (each is
+  timed once); two in a row end the search. The model is
+  called directly; going through `ts.static` recomputed torch-sim's memory
+  metric on the GPU at every call, which cost as much as SevenNet's forward
+  pass.
+- `batch_relax` and `batch_md` need the size before they start, so without a
+  stored plan they time copies of the largest structure in batches of 1, 2,
+  4, ... first (a few seconds); a single-point call on the same structures
+  beforehand makes this unnecessary. `batch_relax` then refills the batch as
+  structures converge (torch-sim's `InFlightAutoBatcher` under the chosen
+  size), so slow structures do not hold up the rest; `batch_md` packs once,
+  since every structure runs the same number of steps.
 
 `autobatcher=False` runs everything as one batch; a torch-sim
 `BinningAutoBatcher` / `InFlightAutoBatcher` you built is used as it is.

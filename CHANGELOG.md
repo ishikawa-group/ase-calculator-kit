@@ -27,20 +27,23 @@ automatically (release preparation: 2026-12-03).
   drops FixAtoms and `atoms.info` and converges on energy (torch-sim 0.6.2).
 - The returned model refuses a molecular state without charge and spin; fairchem's
   and MACE's torch-sim interfaces would otherwise compute a neutral system.
-- **The helpers choose the batch size for speed, under a memory cap.** On CUDA
-  they time the largest structure in batches of 1, 2, 4, ... copies and take
-  the smallest size within 2 % of the fastest, never above
-  `max_memory_fraction` (new keyword, default 0.7) of the GPU memory free at
-  that moment; the search stops when a doubling gains less than 3 % (about
-  4 s for SevenNet and UMA on 256 slabs). torch-sim's own probe grows to
-  out-of-memory or 500 000 atoms (five UMA structures: 1083 s on an H100 MIG
-  slice) and `ts.optimize` runs it two or three times per call. The choice is
-  kept on the model per `pbc` and reused for structures within 25 % of the
-  measured size. Single points call the model directly on packed batches
-  instead of `ts.static`, whose per-call memory metric on the GPU cost as much
-  as SevenNet's forward pass; relaxations refill the batch as structures
-  converge. Warp's "Failed to allocate" counts as out of memory, which
-  torch-sim 0.6.0 (the version `[orb,batch]` gets) does not.
+- **The helpers choose the batch size for speed, under a memory cap.** They take
+  the smallest batch within 2 % of the fastest, among sizes whose measured
+  memory stayed under `max_memory_fraction` (new keyword, default 0.7) of the
+  GPU memory free at that moment, doubling the size until a doubling gains less
+  than 3 %. `batch_singlepoint` learns the size from the input itself: the
+  structures, largest first, run in batches of 1, 1, 2, 2, 4, 4, ... and every
+  result is kept, so the calculation starts at once and nothing is computed
+  twice; one size that is not faster is forgiven there. `batch_relax` and
+  `batch_md` time copies of the largest structure first (a few seconds) unless a
+  plan is stored. torch-sim's own probe grows to out-of-memory or 500 000 atoms
+  (five UMA structures: 1083 s on an H100 MIG slice) and `ts.optimize` runs it
+  two or three times per call. Plans are kept on the model per `pbc` and reused
+  for structures within 25 % of the measured size. Single points call the model
+  directly instead of `ts.static`, whose per-call memory metric on the GPU cost
+  as much as SevenNet's forward pass; relaxations refill the batch as structures
+  converge. Warp's "Failed to allocate" counts as out of memory, which torch-sim
+  0.6.0 (the version `[orb,batch]` gets) does not.
 - **UMA batch mode no longer slows down per structure as the batch grows.**
   fairchem's MOLE layers cut each system out of the batch with a slice whose
   backward allocates the whole checkpoint block again (UMA: 18 ms per slab at
@@ -49,7 +52,7 @@ automatically (release preparation: 2026-12-03).
   and differences from upstream of the size of upstream's own rerun-to-rerun
   scatter (forces: 1.2e-3 against 9.2e-4 eV/Å). Only the audited fairchem-core 2.24.0 source is changed; any other
   version keeps upstream's layer and warns. 256 UMA + D3 single points now
-  take 3.6 s in batch mode (9.5 s before; ASE loop 12.8–18.3 s).
+  take 3.5 s in batch mode (9.5 s before; ASE loop 12.8–19.4 s).
 - MatterSim's batch model refuses structures with no periodic axis: mattersim
   1.2.5's torch-sim wrapper returned a NaN energy for a rattled water molecule.
   Use `get_calculator("mattersim")` for gas-phase molecules.

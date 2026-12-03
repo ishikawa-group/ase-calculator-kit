@@ -5,14 +5,15 @@ are in [validation history](validation-history.md).
 
 ## 0.7.0 batch mode (TSUBAME4 H100)
 
-Run on 2026-12-04 at commit `adac0d7` with
+Run on 2026-12-04 at commit `239f6b4` with
 [tsubame_validation_070_batch.py](../tests/gpu/tsubame_validation_070_batch.py) on
 TSUBAME4 `gpu_h` (an **NVIDIA H100 MIG 3g.47gb** slice), as five jobs, plus
 [tsubame_profile_070_batch.py](../tests/gpu/tsubame_profile_070_batch.py)
-(`mole` and `planner` parts) as a sixth; every record is in the
-[machine-readable summary](validation-0.7.0.json). Later commits on the
-release branch move the GPU scripts to `tests/gpu/` and change documentation
-only.
+(`planner` part) as a sixth; every record is in the
+[machine-readable summary](validation-0.7.0.json). The MOLE split's GPU timing
+(`mole`, at `adac0d7`) and its CPU comparison (`mole_exact`, at `5e2bbd0`)
+ran on earlier commits with the same MOLE code. Later commits on the release
+branch change documentation only.
 
 | Environment | Packages |
 |---|---|
@@ -28,7 +29,8 @@ rattled Cu32 bulk; a Pt36 `fcc111` (3×3×4, vacuum 8 Å) slab with O and CO and
 its bottom two layers fixed, `pbc=(True, True, False)`; rattled NaCl16;
 sheared Si16; and a gas-phase H2O. Molecular set: H2O, OH⁻, OH (doublet), NH4⁺,
 O2 (triplet), CH4, each with `atoms.info` charge and multiplicity. Gates:
-1e-4 eV/atom, 5e-3 eV/Å, 1e-3 eV/Å³. `batch_relax` (FIRE, `fmax=0.05`) had to
+1e-4 eV/atom (or two float32 spacings of the total energy per atom, where that
+is larger), 5e-3 eV/Å, 1e-3 eV/Å³. `batch_relax` (FIRE, `fmax=0.05`) had to
 converge, the ASE calculator had to agree that the relaxed forces are below
 0.06 eV/Å, and fixed atoms had to stay within 1e-5 Å (they moved at most
 3.3e-7 Å, float32 round-off). `batch_md` (50 Langevin steps at 300 K) is a
@@ -36,26 +38,31 @@ smoke test only: finite energies and 0 < T < 3000 K.
 
 | Backend | Configuration | max ΔE (eV/atom) | max ΔF (eV/Å) | max Δσ (eV/Å³) | Relaxed (max ASE fmax) |
 |---|---|---:|---:|---:|---|
-| `sevennet` | 7net-omni `matpes_pbe` + D3 | 8.8e-6 | 1.8e-3 | 8.9e-7 | 5/5 (0.047) |
-| `sevennet` | 7net-omni `mpa` | 9.5e-6 | 1.5e-3 | 6.6e-7 | 5/5 (0.047) |
-| `sevennet` | 7net-omat | 1.0e-5 | 1.8e-3 | 8.0e-7 | 5/5 (0.049) |
-| `uma` | uma-s-1p2p1 `omat` + D3 | 1.9e-5 | 2.9e-3 | 9.6e-7 | 5/5 (0.048) |
-| `uma` | uma-s-1p2p1 `oc20` + D3 (zero) | 1.1e-6 | 1.4e-4 | 1.6e-7 | 5/5 (0.047) |
-| `uma` | uma-s-1p2p1 `omol` | 3.2e-5 | 2.8e-6 | — | 6/6 (0.044) |
-| `esen` | esen-sm-conserving-all-omol | 3.7e-5 | 1.1e-5 | — | 6/6 (0.044) |
-| `mattersim` | 1M + D3 | 1.6e-6 | 3.8e-4 | 1.1e-6 | 4/4 (0.049) |
-| `mattersim` | 5M | 5.9e-7 | 3.1e-4 | 2.1e-6 | 4/4 (0.049) |
-| `nequip` | OAM-L + D3 | 4.7e-7 | 6.2e-5 | 2.7e-7 | 5/5 (0.046) |
-| `mace` | MACE-MH-1 `omat_pbe` + D3 | 7.5e-9 | 4.2e-7 | 2.2e-7 | 5/5 (0.049) |
-| `mace` | MACE-OMOL-0 | 0 | 1.0e-14 | — | 6/6 (0.044) |
-| `mace` | MACE-POLAR-1 (medium) | 2.3e-13 | 6.5e-12 | — | 6/6 (0.044) |
-| `orb` | OrbMol-v2 | 9.6e-5 | 1.5e-3 | — | 6/6 (0.043) |
+| `sevennet` | 7net-omni `matpes_pbe` + D3 | 9.5e-6 | 1.7e-3 | 8.3e-7 | 5/5 (0.047) |
+| `sevennet` | 7net-omni `mpa` | 9.4e-6 | 1.6e-3 | 6.3e-7 | 5/5 (0.047) |
+| `sevennet` | 7net-omat | 1.0e-5 | 2.0e-3 | 8.0e-7 | 5/5 (0.049) |
+| `uma` | uma-s-1p2p1 `omat` + D3 | 1.9e-5 | 3.0e-3 | 1.9e-6 | 5/5 (0.048) |
+| `uma` | uma-s-1p2p1 `oc20` + D3 (zero) | 1.1e-6 | 1.6e-4 | 2.2e-7 | 5/5 (0.050) |
+| `uma` | uma-s-1p2p1 `omol` | 3.2e-5 | 2.1e-6 | — | 6/6 (0.044) |
+| `esen` | esen-sm-conserving-all-omol | 3.7e-5 | 4.8e-6 | — | 6/6 (0.044) |
+| `mattersim` | 1M + D3 | 1.6e-6 | 4.3e-4 | 2.9e-6 | 4/4 (0.049) |
+| `mattersim` | 5M | 7.8e-7 | 4.3e-4 | 2.1e-6 | 4/4 (0.049) |
+| `nequip` | OAM-L + D3 | 2.2e-7 | 6.7e-5 | 2.8e-7 | 5/5 (0.046) |
+| `mace` | MACE-MH-1 `omat_pbe` + D3 | 7.9e-9 | 2.2e-7 | 2.5e-7 | 5/5 (0.049) |
+| `mace` | MACE-OMOL-0 | 0 | 5.3e-15 | — | 6/6 (0.044) |
+| `mace` | MACE-POLAR-1 (medium) | 2.3e-13 | 9.0e-13 | — | 6/6 (0.044) |
+| `orb` | OrbMol-v2 | 1.1e-4 | 9.1e-4 | — | 6/6 (0.043) |
 
 - UMA and eSEN were compared with `get_calculator(..., inference_settings="batch")`,
   the FP32 preset batch mode always uses; the ASE default (Nitro, TF32) is a
   different precision. The UMA batch models ran with the kit's MOLE split
   (27 layers each); the first run at `9671afd`, without it, gave the same
   agreement (`omat` + D3: 1.9e-5 eV/atom, 3.0e-3 eV/Å).
+- OrbMol-v2's largest energy difference is OH⁻: 1.1e-4 eV/atom, i.e. 2.2e-4 eV
+  on a total energy near -2060 eV, where one float32 spacing is 2.4e-4 eV. It
+  was 9.6e-5 eV/atom before batch composition changed, and failed the plain
+  1e-4 eV/atom gate once in between; hence the float32-spacing allowance,
+  which leaves the gate at 1e-4 eV/atom for every slab and bulk cell.
 - MACE-MH-1, Pt slab: the ASE `MACECalculator` stress differs from the
   finite-difference stress by 0.353 eV/Å³, and the batch stress agrees with the
   finite difference to 2.8e-6 eV/Å³, so the table's stress column for MACE
@@ -65,7 +72,7 @@ smoke test only: finite energies and 0 < T < 3000 K.
   water molecule, and the ASE path computed it (-14.0813 eV with 1M + D3,
   -14.1175 eV with 5M).
 - FlashTP (`enable_flash="auto"`, 7net-omni `matpes_pbe`) engaged in both ASE and
-  batch mode; batch FlashTP against ASE plain e3nn: at most 9.2e-6 eV/atom and
+  batch mode; batch FlashTP against ASE plain e3nn: at most 9.1e-6 eV/atom and
   1.8e-3 eV/Å.
 - torch's default dtype stayed float32 in every record except NequIP's, which
   left it at float64; NequIP therefore ran in a process of its own.
@@ -82,16 +89,20 @@ from the upstream log). The batch side used the helpers with
 
 | Model | ASE, 256 single points | Batch, first call | Batch, repeat | Speed-up | ASE, 64 relaxations | Batch, 64 relaxations | Speed-up |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| SevenNet 7net-omni `matpes_pbe` + D3, FlashTP | 14.8 s | 5.9 s | 1.19 s | 12.5× | 242 s (69 steps on average) | 33.1 s | 7.3× |
-| UMA uma-s-1p2p1 `omat` + D3 | 18.3 s | 8.3 s | 3.62 s | 5.0× | 352 s (82 steps) | 105 s | 3.4× |
+| SevenNet 7net-omni `matpes_pbe` + D3, FlashTP | 13.9 s | 2.27 s | 1.31 s | 10.5× | 225 s (69 steps on average) | 33.2 s | 6.8× |
+| UMA uma-s-1p2p1 `omat` + D3 | 19.4 s | 4.73 s | 3.51 s | 5.5× | 388 s (84 steps) | 108 s | 3.6× |
 
-- All 64 batch relaxations converged with both models. The batch size chosen
-  was 64 slabs for SevenNet and 32 for UMA.
-- The ASE loops ran about 40 % slower than in the first run at `9671afd`
-  (SevenNet 10.6 s and 169 s, UMA 12.8 s and 251 s), on another node; the
-  speed-ups compare the two sides of the same job. The batch side got faster
-  in absolute terms despite that: at `9671afd` it took 2.0 s / 28.9 s
-  (SevenNet) and 9.5 s / 172 s (UMA), and UMA's first call 187 s.
+- All 64 batch relaxations converged with both models. The first call learns
+  the batch size while computing, so it is only 1.0–1.2 s slower than a
+  repeat, and 6.1× (SevenNet) and 4.1× (UMA) faster than the ASE loop.
+- The ASE loops ran 30–60 % slower than in the first run at `9671afd`
+  (SevenNet 10.6 s and 169 s, UMA 12.8 s and 251 s), on another node; four
+  bench runs since then gave 13.9–14.8 s and 225–258 s for SevenNet,
+  18.3–20.7 s and 333–388 s for UMA, while the batch side varied by a few
+  percent. Against the fastest ASE times the speed-ups are 8.1× and 5.1×
+  (SevenNet), 3.6× and 2.3× (UMA). At `9671afd` the batch side itself took
+  2.0 s / 28.9 s (SevenNet) and 9.5 s / 172 s (UMA), and UMA's first call
+  187 s.
 - UMA's ASE side ran on its default: Nitro refused the changing composition,
   and fairchem settled in its `general` TF32 mode. Batch mode runs the FP32
   `"batch"` preset, so the UMA row compares TF32 single structures with FP32
@@ -102,8 +113,9 @@ from the upstream log). The batch side used the helpers with
 
 ### Batch size and UMA's MOLE layers
 
-`tsubame_profile_070_batch.py --parts mole,planner` at `adac0d7`, on the same
-slabs. UMA `omat`, forward pass with forces and stress, time per slab:
+UMA `omat` on the same slabs, forward pass with forces and stress, time per
+slab, at `adac0d7` (`mole` part; it ran as the pre-merge
+`tsubame_profile_070_planner.py`, now part of the profile script):
 
 | Slabs per batch | 1 | 8 | 16 | 32 | 64 | 128 | 256 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -114,19 +126,29 @@ slabs. UMA `omat`, forward pass with forces and stress, time per slab:
 - Every MOLE call took the split (0 fallbacks), including the checkpointed
   blocks of 131 072 edges at 128 and 256 slabs. Peak memory is the same with
   either layer.
-- Split against upstream on the same state: at most 7.6e-5 eV in energy,
-  1.2e-3 eV/Å in forces and 1e-6 eV/Å³ in stress; upstream against a rerun
-  of itself: 1.2e-4 eV, 9.2e-4 eV/Å and 2e-6 eV/Å³.
+- On the GPU, split against upstream on the same state: at most 7.6e-5 eV in
+  energy, 1.2e-3 eV/Å in forces and 1e-6 eV/Å³ in stress; upstream against
+  a rerun of itself: 1.2e-4 eV, 9.2e-4 eV/Å and 2e-6 eV/Å³ (scatter-adds on
+  the GPU are not deterministic).
+- On the CPU at `5e2bbd0` (`mole_exact`, 8 slabs): with UMA's own blocks,
+  split against upstream 1.5e-5 eV, 6.1e-5 eV/Å, 1.5e-7 eV/Å³, upstream
+  against a rerun 1.5e-5 eV, 3.5e-5 eV/Å, 1.2e-7 eV/Å³; with 4096-edge
+  blocks (195 calls through the block-offset path, 0 fallbacks) 1.5e-5 eV,
+  1.4e-5 eV/Å, 1.1e-7 eV/Å³ against a rerun's 1.7e-5 eV, 3.1e-5 eV/Å,
+  3.9e-7 eV/Å³. Upstream is not bit-reproducible even on the CPU, so this
+  shows agreement at float32 round-off, not bit identity.
 - Experiment only, not used: without activation checkpointing the split ran
   at 9.2 ms per slab at 64 slabs, but needed 24 GiB instead of 7.8 GiB, and
   128 slabs ran out of the slice's 46 GiB.
-- The planner on 256 slabs: SevenNet + D3 measured 1 to 128 copies in about
-  4 s (51 ms alone, 4.8 ms per slab at 64–128) and chose 128, stopping at the
-  70 % memory cap; UMA measured 1 to 64 (70 ms alone, 11.8 ms at 64) and chose
-  64. Repeat calls took 4.5 and 13.0 ms per slab, against 4.1 and 13.0 ms for
-  all 256 in one batch, with identical energies. 64 relaxations and 32 MD runs
-  under the plan ran without error (torch-sim recomputes the metric in
-  float32 there).
+- The planner on 256 slabs at `239f6b4` (`planner` part; cap 70 % of 46 GiB
+  free, 32 GiB): `batch_singlepoint` learnt the size from the slabs
+  themselves in pairs of 1 to 64. SevenNet + D3 went from 47 ms per slab
+  alone to 5.7 ms at 32 (4.2 GiB); UMA from 58 ms to 12.8 ms at 64
+  (7.3 GiB). Both ran out of input before the search stopped. The first call
+  took 2.3 s and 3.9 s; repeat calls, which carry on from there, 4.2 and
+  12.9 ms per slab, against 4.0 and 13.0 ms for all 256 in one batch. 64
+  relaxations (29 s and 78 s) and 32 MD runs under the stored plan ran
+  without error (torch-sim recomputes the metric in float32 there).
 
 The first run at `336dbbd` also found MatterSim's NaN for a rattled water
 molecule in batch mode and NequIP's process-wide float64 default dtype, which
