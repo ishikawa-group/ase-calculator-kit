@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from ase.calculators.calculator import Calculator
 
 from ...device import resolve_device
 from ...dispersion import precheck_dispersion_xc, wrap_with_d3
 from ...errors import MissingDependencyError
+from .._batch import load_torchsim
 from ..base import BaseBackend
 
 _MODEL_IDS = {
@@ -131,3 +133,72 @@ class NequIPBackend(BaseBackend):
                 cutoff_smoothing=dispersion_cutoff_smoothing,
             )
         return bare
+
+    def create_batch_model(
+        self,
+        *,
+        device: str = "auto",
+        model: str = "L",
+        model_path: str | Path | None = None,
+        chemical_species_to_atom_type_map: dict[str, str] | bool | None = True,
+        compile_mode: str = "eager",
+        model_name: str = "sole_model",
+        neighborlist_backend: str | None = None,
+        allow_tf32: bool = False,
+        dispersion: bool = False,
+        dispersion_xc: str | None = None,
+        dispersion_damping: str | None = None,
+        dispersion_cutoff: float | None = None,
+        dispersion_cutoff_smoothing: str | None = None,
+        **kwargs,
+    ) -> Any:
+        """Create NequIP's torch-sim calculator for batched runs.
+
+        Loads the same pinned OAM package (or ``model_path``) as
+        :meth:`create_calculator`. ``neighborlist_backend=None`` keeps
+        nequip's own default for its torch-sim integration; the neighbour list
+        changes speed, not the result.
+        """
+        normalized_model = _normalized_model_size(model)
+        d3_xc = precheck_dispersion_xc(
+            self.name,
+            normalized_model,
+            dispersion=dispersion,
+            dispersion_xc=dispersion_xc,
+            dispersion_damping=dispersion_damping,
+            dispersion_cutoff=dispersion_cutoff,
+            dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
+        )
+        resolved_device = resolve_device(device)
+        torchsim = load_torchsim()
+        try:
+            from nequip.integrations.torchsim import NequIPTorchSimCalc
+        except ImportError as exc:  # pragma: no cover - exercised via tests with mocks
+            raise MissingDependencyError("NequIP") from exc
+
+        options = dict(kwargs)
+        if neighborlist_backend is not None:
+            options["neighborlist_backend"] = neighborlist_backend
+        base = NequIPTorchSimCalc._from_saved_model(
+            _load_target(normalized_model, model_path),
+            device=resolved_device,
+            chemical_species_to_atom_type_map=chemical_species_to_atom_type_map,
+            allow_tf32=allow_tf32,
+            model_name=model_name,
+            compile_mode=compile_mode,
+            **options,
+        )
+        return torchsim.wrap_batch_model(
+            base,
+            settings={
+                "backend": self.name,
+                "model": normalized_model,
+                "model_path": None if model_path is None else str(model_path),
+                "allow_tf32": allow_tf32,
+            },
+            d3_xc=d3_xc,
+            device=resolved_device,
+            dispersion_damping=dispersion_damping,
+            dispersion_cutoff=dispersion_cutoff,
+            dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
+        )

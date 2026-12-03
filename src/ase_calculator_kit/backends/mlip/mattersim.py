@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ase.calculators.calculator import Calculator
 
 from ...device import resolve_device
 from ...dispersion import precheck_dispersion_xc, wrap_with_d3
 from ...errors import MissingDependencyError
+from .._batch import load_torchsim
 from ..base import BaseBackend
 
 #: Friendly model keys -> checkpoint file names shipped with MatterSim.
@@ -17,6 +20,27 @@ _MODEL_TO_LOAD_PATH = {
     "MatterSim-v1.0.0-5M": "MatterSim-v1.0.0-5M.pth",
 }
 _DEFAULT_MODELS = {"1M", "MatterSim-v1.0.0-1M"}
+
+
+def _policy_key(model: str) -> str:
+    if model in {"1M", "MatterSim-v1.0.0-1M"}:
+        return "1M"
+    if model in {"5M", "MatterSim-v1.0.0-5M"}:
+        return "5M"
+    return "default"
+
+
+def _checkpoint(model: str, load_path: str | None) -> str | None:
+    """The ``load_path`` to pass upstream, or ``None`` for MatterSim's own default."""
+    resolved = load_path or _MODEL_TO_LOAD_PATH.get(model)
+    if load_path is not None or model not in _DEFAULT_MODELS:
+        if resolved is None:
+            raise ValueError(
+                f"Unknown MatterSim model '{model}'. Use '1M', '5M', or pass "
+                "an explicit load_path."
+            )
+        return resolved
+    return None
 
 
 class MatterSimBackend(BaseBackend):
@@ -65,12 +89,7 @@ class MatterSimBackend(BaseBackend):
             so that the correction added here is the same quantity PFP
             adds. See ``ase_calculator_kit.dispersion.DEFAULT_CUTOFF``.
         """
-        if model in {"1M", "MatterSim-v1.0.0-1M"}:
-            key = "1M"
-        elif model in {"5M", "MatterSim-v1.0.0-5M"}:
-            key = "5M"
-        else:
-            key = "default"
+        key = _policy_key(model)
         # Validate the dispersion policy before loading the model (fail fast).
         d3_xc = precheck_dispersion_xc(
             self.name, key, dispersion=dispersion, dispersion_xc=dispersion_xc,
@@ -87,13 +106,8 @@ class MatterSimBackend(BaseBackend):
 
         params: dict = {"device": resolved_device}
 
-        resolved = load_path or _MODEL_TO_LOAD_PATH.get(model)
-        if load_path is not None or model not in _DEFAULT_MODELS:
-            if resolved is None:
-                raise ValueError(
-                    f"Unknown MatterSim model '{model}'. Use '1M', '5M', or pass "
-                    "an explicit load_path."
-                )
+        resolved = _checkpoint(model, load_path)
+        if resolved is not None:
             params["load_path"] = resolved
 
         params.update(kwargs)
@@ -107,3 +121,51 @@ class MatterSimBackend(BaseBackend):
                 cutoff_smoothing=dispersion_cutoff_smoothing,
             )
         return bare
+
+    def create_batch_model(
+        self,
+        *,
+        device: str = "auto",
+        model: str = "1M",
+        load_path: str | None = None,
+        dispersion: bool = False,
+        dispersion_xc: str | None = None,
+        dispersion_damping: str | None = None,
+        dispersion_cutoff: float | None = None,
+        dispersion_cutoff_smoothing: str | None = None,
+        **kwargs,
+    ) -> Any:
+        """Create MatterSim's torch-sim wrapper for batched runs.
+
+        The checkpoint and D3 policy are chosen as in :meth:`create_calculator`;
+        extra keywords go to ``mattersim.torchsim.TorchSimWrapper``.
+        ``device="mps"`` is refused until a batch run there has been measured.
+        """
+        d3_xc = precheck_dispersion_xc(
+            self.name, _policy_key(model), dispersion=dispersion,
+            dispersion_xc=dispersion_xc,
+            dispersion_damping=dispersion_damping,
+            dispersion_cutoff=dispersion_cutoff,
+            dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
+        )
+        resolved = _checkpoint(model, load_path)
+        resolved_device = resolve_device(device, allow_mps=False)
+        torchsim = load_torchsim()
+        try:
+            from mattersim.forcefield.potential import Potential
+            from mattersim.torchsim import TorchSimWrapper
+        except ImportError as exc:  # pragma: no cover - exercised via tests with mocks
+            raise MissingDependencyError("MatterSim") from exc
+
+        load = {"load_path": resolved} if resolved is not None else {}
+        potential = Potential.from_checkpoint(device=resolved_device, **load)
+        base = TorchSimWrapper(potential, device=resolved_device, **kwargs)
+        return torchsim.wrap_batch_model(
+            base,
+            settings={"backend": self.name, "model": model, "load_path": resolved},
+            d3_xc=d3_xc,
+            device=resolved_device,
+            dispersion_damping=dispersion_damping,
+            dispersion_cutoff=dispersion_cutoff,
+            dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
+        )

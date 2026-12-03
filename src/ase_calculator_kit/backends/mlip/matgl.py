@@ -41,6 +41,10 @@ class TensorNetBackend(BaseBackend):
     """TensorNet MatPES potentials through MatGL PyG."""
 
     name = "tensornet"
+    batch_unsupported_reason = (
+        "matgl 4.0 ships no torch-sim interface, and this package does "
+        "not reimplement model physics."
+    )
 
     def create_calculator(
         self,

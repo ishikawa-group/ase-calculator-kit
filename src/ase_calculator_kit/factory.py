@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ase import Atoms
 from ase.calculators.calculator import Calculator
 
@@ -42,6 +44,45 @@ def get_calculator(name: str, **kwargs) -> Calculator:
     if key in DFT_BACKENDS:
         _validate_dft_kwargs(key, kwargs)
     return backend_cls().create_calculator(**kwargs)
+
+
+def get_batch_calculator(name: str, **kwargs) -> Any:
+    """Create a torch-sim model that evaluates many structures per call.
+
+    The batch counterpart of :func:`get_calculator` for MLIPs: the same name
+    and the same selection keywords (``model=``, ``modal=``, ``task=``,
+    ``head=``, ``device=``, ``dispersion=`` ...) with the same validation, but
+    the result is a torch-sim ``ModelInterface`` rather than an ASE
+    calculator. Pass it to :func:`~ase_calculator_kit.batch_singlepoint`,
+    :func:`~ase_calculator_kit.batch_relax` or
+    :func:`~ase_calculator_kit.batch_md`, or to ``ts.static`` /
+    ``ts.optimize`` / ``ts.integrate`` with a state from
+    :func:`~ase_calculator_kit.to_batch_state`.
+
+    ``dispersion=True`` adds the same torch-dftd D3 as :func:`get_calculator`
+    (14 Angstrom, polynomial smoothing by default), evaluated for the whole
+    batch at once. Requires the ``batch`` extra plus the backend's own.
+
+    Examples
+    --------
+    >>> model = get_batch_calculator("sevennet", modal="matpes_pbe", dispersion=True)
+    >>> model = get_batch_calculator("uma", task="omat")
+
+    Raises
+    ------
+    BatchNotSupportedError
+        For backends without a torch-sim interface (CHGNet, MatGL) and for
+        DFT backends; the message gives the reason.
+    """
+    key = name.lower()
+    try:
+        backend_cls = BACKENDS[key]
+    except KeyError as exc:
+        valid = ", ".join(sorted(BACKENDS))
+        raise ValueError(
+            f"Unknown calculator '{name}'. Available calculators: {valid}"
+        ) from exc
+    return backend_cls().create_batch_model(**kwargs)
 
 
 def get_mlip_calculator(name: str, **kwargs) -> Calculator:

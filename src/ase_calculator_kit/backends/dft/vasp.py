@@ -15,6 +15,10 @@ from ..base import BaseBackend
 
 class VaspBackend(BaseBackend):
     name = "vasp"
+    batch_unsupported_reason = (
+        "DFT backends run an external program or PySCF one structure "
+        "at a time; batch mode is for MLIPs."
+    )
 
     def create_calculator(
         self,

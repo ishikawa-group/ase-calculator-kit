@@ -31,6 +31,10 @@ _INSTALL_NOTES = {
         "e3nn==0.4.4, while sevenn, fairchem-core, mattersim and nequip all "
         "require e3nn>=0.5, so MACE cannot coexist with the other backends."
     ),
+    "batch": (
+        " Batch mode runs on torch-sim; the backend's own extra is needed as "
+        "well, for example pip install 'ase-calculator-kit[sevennet,batch]'."
+    ),
     "orb": (
         " On Python 3.13 and newer that command fails while building dm-tree: "
         "orb-models pins dm-tree==0.1.8, whose newest wheels are cp312. See "
@@ -71,6 +75,15 @@ _DIRECT_INSTALLS = {
 }
 
 
+class BatchNotSupportedError(CalculatorKitError, NotImplementedError):
+    """Raised by :func:`get_batch_calculator` for a backend with no batch mode.
+
+    The message says *why*: the upstream package ships no torch-sim interface,
+    its dependencies cannot be installed next to torch-sim, or the backend is
+    a DFT program that runs one structure at a time.
+    """
+
+
 class MissingDependencyError(CalculatorKitError, ImportError):
     """Raised when the backend package for a requested model is not installed.
 
@@ -95,6 +108,7 @@ class MissingDependencyError(CalculatorKitError, ImportError):
             "mace-torch": "mace",
             "fairchem-core": "uma",
             "orb-models": "orb",
+            "torch-sim-atomistic": "batch",
         }.get(backend.lower(), backend.lower())
         super().__init__(
             f"{backend} is not installed. "

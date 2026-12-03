@@ -439,6 +439,10 @@ class PySCFCalculator(Calculator):
 
 class PySCFBackend(BaseBackend):
     name = "pyscf"
+    batch_unsupported_reason = (
+        "DFT backends run an external program or PySCF one structure "
+        "at a time; batch mode is for MLIPs."
+    )
     gpu = False
 
     def create_calculator(self, *, config, overrides=None, write_resolved_config=False):

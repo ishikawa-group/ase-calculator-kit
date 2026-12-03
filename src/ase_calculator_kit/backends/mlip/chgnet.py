@@ -12,6 +12,10 @@ from ..base import BaseBackend
 
 class CHGNetBackend(BaseBackend):
     name = "chgnet"
+    batch_unsupported_reason = (
+        "chgnet 0.4 ships no torch-sim interface, and this package does "
+        "not reimplement model physics."
+    )
 
     def create_calculator(
         self,
