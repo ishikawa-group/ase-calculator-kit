@@ -12,8 +12,10 @@ TSUBAME4 `gpu_h` (an **NVIDIA H100 MIG 3g.47gb** slice), as five jobs, plus
 (`planner` part) as a sixth; every record is in the
 [machine-readable summary](validation-0.7.0.json). The MOLE split's GPU timing
 (`mole`, at `adac0d7`) and its CPU comparison (`mole_exact`, at `5e2bbd0`)
-ran on earlier commits with the same MOLE code. Later commits on the release
-branch change documentation only.
+ran on earlier commits with the same MOLE code. Of the later commits on the
+release branch, only `5114c02` changes code: how the batch size is reused.
+Its planner was measured again in one job
+([below](#planner-at-5114c02)); the other records were not rerun.
 
 | Environment | Packages |
 |---|---|
@@ -149,6 +151,44 @@ slab, at `adac0d7` (`mole` part; it ran as the pre-merge
   12.9 ms per slab, against 4.0 and 13.0 ms for all 256 in one batch. 64
   relaxations (29 s and 78 s) and 32 MD runs under the stored plan ran
   without error (torch-sim recomputes the metric in float32 there).
+
+### Planner at `5114c02`
+
+One `gpu_h` job (`planner` part, the same MIG slice type, 46 GiB free, so a
+32 GiB cap). It ran after the fixes for short inputs and for memory taken
+after a plan was made. Partitions list the structures per forward pass.
+
+| 256 slabs unless noted | SevenNet + D3 | UMA |
+|---|---|---|
+| 1st call (finds the size) | 3.84 s, 1, 1, 2, 2, ..., 64, 64, 2 | 4.58 s, the same |
+| 2nd call (carries on) | 4.20 ms/slab, 128 + 128 | 12.83 ms/slab, 128 + 128 |
+| 3rd and 4th calls (settled) | 4.50 ms/slab, eight batches of 17-41 | 12.88 and 14.42 ms/slab, 62 + 62 + 63 + 64 + 5 |
+| All 256 in one batch | 3.97 ms/slab, 29.2 GiB | 12.88 ms/slab, 11.1 GiB |
+| 5 slabs, four calls | 1 + 1 + 3, then 5 in one batch | the same |
+| 100 slabs, four calls | ..., 16, 16, 38; 32 + 32 + 36; 100; 100 | the same |
+| 100 slabs settled / one batch | 4.15 / 4.14 ms/slab | 12.84 / 12.82 ms/slab |
+| Memory held so that 70 % of the rest is below the chosen batch | 41.5 GiB held: batches of 10-23, peak 2.4 GiB under a 2.9 GiB cap, 5.05 ms/slab | 37.4 GiB held: 32 × 8, peak 3.4 GiB under a 5.1 GiB cap, 13.2 ms/slab |
+| After releasing it | the settled batches again | the settled batches again |
+
+- Short inputs settle on the second (5 slabs) or third call (100 slabs), with
+  no measurement left, at the speed of one batch.
+- With memory held, nothing ran out of memory. The relaxation/MD limit fell
+  to the largest measured size that fits (SevenNet 16, UMA 32), and both came
+  back after the release.
+- **SevenNet settled 13 % slower than one batch** and 7 % slower than its
+  second call. The plan took 32 because 32 and 128 measured within 2 % of each
+  other (1.883 and 1.849 µs per metric unit), and the rule takes the smallest
+  size within 2 % of the fastest. At `239f6b4` the gap was 2.2 %, so it took
+  128. The timed batches hold different slabs (largest metric first), so the
+  time per metric unit is not strictly comparable between sizes; every
+  whole-call timing here was as fast or faster for larger batches. UMA
+  settled at the speed of one batch. Not changed in this commit.
+- Noise: identical UMA calls took 12.88 and 14.42 ms per slab, and small
+  inputs vary more. The first calls (3.8 s and 4.6 s, against 2.3 s and 3.9 s
+  at `239f6b4`) took the same partition as before, and loading the models was
+  slower too (14.5 s against 7.6 s, 12.5 s against 9.4 s), so the difference
+  looks like the node rather than the code; this is not verified.
+- 64 relaxations took 29.2 s and 77.7 s, all converged; MD stayed finite.
 
 The first run at `336dbbd` also found MatterSim's NaN for a rattled water
 molecule in batch mode and NequIP's process-wide float64 default dtype, which
