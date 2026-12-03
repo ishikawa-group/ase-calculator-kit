@@ -347,21 +347,22 @@ def _copies(atoms, count, *, rattle=False):
     return out
 
 
-SLOWING = {1: 10.0, 2: 5.0, 4: 3.0, 8: 2.95, 16: 2.8}  # 8 gains < 3 % over 4
+SLOWING = {1: 10.0, 2: 5.0, 4: 3.0, 8: 2.95, 16: 2.94}  # 8 and 16 gain < 3 %
 
 
 def test_singlepoint_learns_the_batch_size_from_the_input_itself(monkeypatch):
     gpu = _FakeGPU(monkeypatch, SLOWING)
     model = _lj_model()
-    inputs = _copies(_bulk(), 40, rattle=True)
+    inputs = _copies(_bulk(), 80, rattle=True)
 
     calls = _count_calls(model)
     results = batch_singlepoint(inputs, model, autobatcher=True)
 
-    # Pairs of 1, 2, 4, 8 (warm-up, timed); 8 was < 3 % faster than 4, and 4
-    # is within 2 % of the fastest, so the other 10 run in batches of 4.
-    assert gpu.calls == [1, 2, 4, 8]
-    assert calls == [1, 1, 2, 2, 4, 4, 8, 8, 4, 4, 2]
+    # Pairs of 1, 2, 4, 8, 16 (warm-up, timed). Neither 8 nor 16 was 3 %
+    # faster than the fastest before it - one miss is forgiven, two stop the
+    # search - and 8 is within 2 % of the fastest, so the other 18 run in 8s.
+    assert gpu.calls == [1, 2, 4, 8, 16]
+    assert calls == [1, 1, 2, 2, 4, 4, 8, 8, 16, 16, 8, 8, 2]
     assert sum(calls) == len(inputs)  # nothing computed twice
     reference = batch_singlepoint(inputs, _lj_model(), autobatcher=False)
     for got, want in zip(results, reference):
@@ -371,13 +372,23 @@ def test_singlepoint_learns_the_batch_size_from_the_input_itself(monkeypatch):
 
     calls.clear()
     batch_singlepoint(inputs, model, autobatcher=True)
-    assert calls == [4] * 10 and gpu.calls == [1, 2, 4, 8]  # the plan is reused
+    assert calls == [8] * 10 and gpu.calls == [1, 2, 4, 8, 16]  # the plan is reused
+
+
+def test_one_slower_size_is_forgiven(monkeypatch):
+    """Each size is timed once; a noisy 8 must not end the search before 16."""
+    gpu = _FakeGPU(monkeypatch, {1: 10.0, 2: 5.0, 4: 3.0, 8: 3.2, 16: 2.0, 32: 1.99, 64: 1.98})
+    model = _lj_model()
+    batch_singlepoint(_copies(_bulk(), 300), model, autobatcher=True)
+    assert gpu.calls == [1, 2, 4, 8, 16, 32, 64]  # 32 and 64 missed: stop
+    (plan,) = model._kit_batch_plans.values()
+    assert plan["stop"] == "no faster" and plan["limit"] == pytest.approx(16 * plan["rep_metric"], rel=1e-3)
 
 
 def test_a_plan_serves_every_helper_and_is_kept_per_pbc_size_and_cap(monkeypatch):
     gpu = _FakeGPU(monkeypatch, SLOWING)
     model = _lj_model()
-    inputs = _copies(_bulk(), 40)
+    inputs = _copies(_bulk(), 80)
 
     batch_singlepoint(inputs, model, autobatcher=True)
     measured = len(gpu.calls)
@@ -385,16 +396,16 @@ def test_a_plan_serves_every_helper_and_is_kept_per_pbc_size_and_cap(monkeypatch
     batch_md(inputs, model, autobatcher=True, temperature_K=100, steps=2, seed=0)
     assert len(gpu.calls) == measured  # same pbc and sizes: reused
 
-    batch_singlepoint(_copies(_cluster(), 40), model, autobatcher=True)  # other pbc
+    batch_singlepoint(_copies(_cluster(), 80), model, autobatcher=True)  # other pbc
     assert len(gpu.calls) > measured
     measured = len(gpu.calls)
 
     big = _bulk().repeat((2, 1, 1))  # twice the metric: outside the band
-    batch_singlepoint(_copies(big, 40), model, autobatcher=True)
+    batch_singlepoint(_copies(big, 80), model, autobatcher=True)
     assert len(gpu.calls) > measured
     measured = len(gpu.calls)
 
-    batch_singlepoint(_copies(big, 40), model, autobatcher=True, max_memory_fraction=0.5)
+    batch_singlepoint(_copies(big, 80), model, autobatcher=True, max_memory_fraction=0.5)
     assert len(gpu.calls) > measured  # another memory cap is another plan
 
 
@@ -465,14 +476,10 @@ def test_a_later_larger_input_carries_on_measuring(monkeypatch):
 
     calls.clear()
     gpu.calls.clear()
-    batch_singlepoint(inputs, model, autobatcher=True)
-    assert gpu.calls == [16]  # carries on at 16 instead of starting over
-    assert calls == [16, 16, 8]  # 16 was not faster than 8
-
-    calls.clear()
-    gpu.calls.clear()
-    batch_singlepoint(inputs, model, autobatcher=True)
-    assert gpu.calls == [] and calls == [8] * 5
+    more = _copies(_bulk(), 80)
+    batch_singlepoint(more, model, autobatcher=True)
+    assert gpu.calls[0] == 16  # carries on at 16 instead of starting over
+    assert calls == [16, 16, 32, 16] and sum(calls) == len(more)
 
 
 @pytest.mark.parametrize(("bytes_per", "expected"), [(1.0, [5]), (150.0, [4, 1])])

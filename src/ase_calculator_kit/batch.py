@@ -382,8 +382,11 @@ def _singlepoint_group(model, members: list[Atoms], autobatcher: Any, fraction: 
     structures, largest first, run in batches of 1, 1, 2, 2, 4, 4, ... - the
     first of each pair warms the size up, the second is timed - and every
     result is kept, so finding the size costs only the small batches at the
-    start. Growth stops as for :func:`_plan_batch`; the rest is packed at the
-    chosen size, and the plan is stored for later calls.
+    start. Growth stops as for :func:`_plan_batch`, except that one size
+    which is not 3 % faster than the fastest so far is forgiven: each size is
+    timed once, on different structures, and a larger batch costs nothing
+    here because its results are kept. The rest is packed at the chosen size,
+    and the plan is stored for later calls.
     """
     results: dict[int, tuple] = {}
 
@@ -420,7 +423,7 @@ def _singlepoint_group(model, members: list[Atoms], autobatcher: Any, fraction: 
         measured = list(known["measured"])
         size = 2 * max(m[0] for m in measured)
     budget = fraction * _free_memory(model.device)
-    stop, position = "input", 0
+    stop, position, misses = "input", 0, 0
     try:
         while position < len(order):
             warm = order[position:position + size]
@@ -444,8 +447,11 @@ def _singlepoint_group(model, members: list[Atoms], autobatcher: Any, fraction: 
             seconds, again = run(timed, timed="steady")
             position += len(timed)
             batch_metric = float(metrics[warm].sum())
-            measured.append((size, seconds / float(metrics[timed].sum()), max(used, again), batch_metric))
-            if len(measured) >= 2 and measured[-1][1] > _GAIN * measured[-2][1]:
+            per = seconds / float(metrics[timed].sum())
+            fastest = min((m[1] for m in measured), default=float("inf"))
+            measured.append((size, per, max(used, again), batch_metric))
+            misses = misses + 1 if per > _GAIN * fastest else 0
+            if misses >= 2:
                 stop = "no faster"
                 break
             if 2 * max(used, again) > budget:
