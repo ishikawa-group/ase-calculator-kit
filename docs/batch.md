@@ -12,8 +12,9 @@ already fills the GPU); keep `get_calculator` there. How much it helps depends
 on the model: for 256 single points and 64 relaxations of 37-atom slabs on an
 H100 MIG slice, SevenNet + D3 ran 8–10× and 5–7× faster than one ASE call per
 structure, and UMA + D3 3.6–5.5× and 2.3–3.6× (the range is the speed of the
-CPU driving the ASE loop on different nodes). The first call finds the batch
-size while computing and was only about 1 s slower than a repeat
+CPU driving the ASE loop on different nodes; single points timed on the
+second call). The first call finds the batch size while computing and took
+1-3 s longer than later calls in these runs
 ([Validation records](validation-records.md#throughput)).
 
 ## Install

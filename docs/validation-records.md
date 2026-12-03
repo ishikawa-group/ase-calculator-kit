@@ -163,7 +163,7 @@ after a plan was made. Partitions list the structures per forward pass.
 | 1st call (finds the size) | 3.84 s, 1, 1, 2, 2, ..., 64, 64, 2 | 4.58 s, the same |
 | 2nd call (carries on) | 4.20 ms/slab, 128 + 128 | 12.83 ms/slab, 128 + 128 |
 | 3rd and 4th calls (settled) | 4.50 ms/slab, eight batches of 17-41 | 12.88 and 14.42 ms/slab, 62 + 62 + 63 + 64 + 5 |
-| All 256 in one batch | 3.97 ms/slab, 29.2 GiB | 12.88 ms/slab, 11.1 GiB |
+| All 256 in one batch | 3.97 ms/slab (PyTorch peak 29.2 GiB) | 12.88 ms/slab (PyTorch peak 11.1 GiB) |
 | 5 slabs, four calls | 1 + 1 + 3, then 5 in one batch | the same |
 | 100 slabs, four calls | ..., 16, 16, 38; 32 + 32 + 36; 100; 100 | the same |
 | 100 slabs settled / one batch | 4.15 / 4.14 ms/slab | 12.84 / 12.82 ms/slab |
@@ -171,23 +171,39 @@ after a plan was made. Partitions list the structures per forward pass.
 | After releasing it | the settled batches again | the settled batches again |
 
 - Short inputs settle on the second (5 slabs) or third call (100 slabs), with
-  no measurement left, at the speed of one batch.
+  no measurement left; the fourth call on 100 slabs ran at the speed of one
+  batch (the third one includes the warm-up run of the 100-slab remainder).
 - With memory held, nothing ran out of memory. The relaxation/MD limit fell
   to the largest measured size that fits (SevenNet 16, UMA 32), and both came
-  back after the release.
-- **SevenNet settled 13 % slower than one batch** and 7 % slower than its
-  second call. The plan took 32 because 32 and 128 measured within 2 % of each
-  other (1.883 and 1.849 µs per metric unit), and the rule takes the smallest
-  size within 2 % of the fastest. At `239f6b4` the gap was 2.2 %, so it took
-  128. The timed batches hold different slabs (largest metric first), so the
-  time per metric unit is not strictly comparable between sizes; every
-  whole-call timing here was as fast or faster for larger batches. UMA
-  settled at the speed of one batch. Not changed in this commit.
-- Noise: identical UMA calls took 12.88 and 14.42 ms per slab, and small
-  inputs vary more. The first calls (3.8 s and 4.6 s, against 2.3 s and 3.9 s
-  at `239f6b4`) took the same partition as before, and loading the models was
-  slower too (14.5 s against 7.6 s, 12.5 s against 9.4 s), so the difference
-  looks like the node rather than the code; this is not verified.
+  back after the release; relaxation and MD were checked through that limit
+  only, not run under held memory. The free memory is read once, at the
+  start of each call. A plan whose search ended at the cap while memory was
+  held keeps that size after the memory returns (the test
+  `test_carrying_on_checks_the_cap_before_the_next_size` stays at 16).
+- **SevenNet settled 13 % slower than one batch**, in two parts. 4.50 to
+  4.20 ms is the size choice: the plan took 32 because 32 and 128 measured
+  within 2 % of each other (1.883 and 1.849 µs per metric unit), and the rule
+  takes the smallest size within 2 % of the fastest; at `239f6b4` the gap was
+  2.2 %, so it took 128. 4.20 to 3.97 ms is 128 + 128 against all 256, which
+  the cap refused (twice the 16.7 GiB measured at 128 is over 32 GiB; the
+  measured bytes include the device-wide drop, so they are not comparable
+  with PyTorch's peak above). One possible reason for the flip is that the
+  timed batches hold different slabs (largest metric first), so the time per
+  metric unit may not be comparable between sizes; this is a hypothesis.
+  Every whole-call timing here was as fast or faster for larger batches. Not
+  changed in this commit.
+- UMA's two settled calls took 12.88 and 14.42 ms per slab, against 12.88 ms
+  for one batch; why the second was slower is not known.
+- The throughput table's "repeat" is the second call, which at 256 slabs
+  still carries the search on; here SevenNet's settled calls were 7 % slower
+  than its second call.
+- The first calls took 3.8 s and 4.6 s, against 2.3 s and 3.9 s at
+  `239f6b4`, with the same partition. The timed sizes from 4 up matched
+  `239f6b4` within about 2 %; sizes 1 and 2 were slower (SevenNet at 1:
+  47 against 16 µs per metric unit; UMA at 1 and 2: 2289 and 1562 against
+  1529 and 796), and so was loading the models (14.5 s against 7.6 s, 12.5 s
+  against 9.4 s). The extra time is start-up, not the search loop; whether
+  the node or the code caused it is not separated. Small inputs vary more.
 - 64 relaxations took 29.2 s and 77.7 s, all converged; MD stayed finite.
 
 The first run at `336dbbd` also found MatterSim's NaN for a rattled water

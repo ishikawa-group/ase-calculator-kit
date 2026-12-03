@@ -42,8 +42,8 @@ automatically (release preparation: 2026-12-03).
   (five UMA structures: 1083 s on an H100 MIG slice) and `ts.optimize` runs it
   two or three times per call. Plans are kept on the model per `pbc` and reused
   for structures within 25 % of the measured size, at the fastest measured size
-  that fits the memory free at that call, so another model loaded on the same
-  GPU later shrinks the batch instead of running out of memory. Single points call the model
+  that fits the memory free at the start of that call, so another model loaded
+  on the same GPU beforehand shrinks the batch. Single points call the model
   directly instead of `ts.static`, whose per-call memory metric on the GPU cost
   as much as SevenNet's forward pass; relaxations refill the batch as structures
   converge. Warp's "Failed to allocate" counts as out of memory, which torch-sim
