@@ -12,7 +12,7 @@ already fills the GPU); keep `get_calculator` there. How much it helps depends
 on the model: for 256 single points and 64 relaxations of 37-atom slabs on an
 H100 MIG slice, SevenNet + D3 ran 8–10× and 5–7× faster than one ASE call per
 structure, and UMA + D3 3.6–5.5× and 2.3–3.6× (the range is the speed of the
-CPU driving the ASE loop on different nodes). The first call learns the batch
+CPU driving the ASE loop on different nodes). The first call finds the batch
 size while computing and was only about 1 s slower than a repeat
 ([Validation records](validation-records.md#throughput)).
 
@@ -84,22 +84,27 @@ goal. On an H100 MIG slice, UMA took 70 ms for one 37-atom slab, 15 ms per
 slab in a batch of 8 and 12 ms from 32 on, while its memory kept growing with
 the batch. The helpers therefore look for the smallest batch within 2 % of the
 fastest, among sizes whose measured memory stayed under `max_memory_fraction`
-of the GPU memory free at that moment (0.7 by default, at most 0.95; a single
-structure larger than that still runs, on its own). Sizes double until a
-doubling gains less than 3 %. The choice is kept on the model per `pbc`, so
-later calls with structures within 25 % of the measured size (relaxed outputs,
-the next batch of candidates) are packed at once.
+of the GPU memory free (0.7 by default, at most 0.95; a single structure
+larger than that still runs, on its own). Sizes double until a doubling gains
+less than 3 %, and each size is checked against the cap before it runs. The
+timings are kept on the model per `pbc`, so later calls with structures within
+25 % of the measured size (relaxed outputs, the next batch of candidates) are
+packed at once. Every call reads the free memory at its start: when another
+model or process has taken some since, the fastest measured size that still
+fits is used, and the chosen size returns once the memory does.
 
-- `batch_singlepoint` learns the size while computing: the structures, largest
+- `batch_singlepoint` finds the size while computing: the structures, largest
   first, run in batches of 1, 1, 2, 2, 4, 4, ... (the first of each pair warms
   the size up, the second is timed), every result is kept, and the rest is
   packed at the chosen size. Finding the size therefore costs only the small
   batches at the start, and the calculation starts at once. Since a larger
   batch costs nothing here, one size that is not faster is forgiven; two in a
-  row end the search. When the input runs out before the search ends, the
-  next call carries on from the largest size measured rather than packing
-  at once. The model is
-  called directly; going through `ts.static` recomputed torch-sim's memory
+  row end the search. When too few structures are left to time the next
+  size, they run as one batch if batching was still paying off and they fit
+  the cap. When the input runs out before the search ends, the next call
+  carries on from there, so repeated calls on the same input settle within
+  two or three calls (five structures: 1 + 1 + 3, then one batch of five).
+  The model is called directly; going through `ts.static` recomputed torch-sim's memory
   metric on the GPU at every call, which cost as much as SevenNet's forward
   pass.
 - `batch_relax` and `batch_md` need the size before they start, so without a

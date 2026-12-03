@@ -92,7 +92,7 @@ from the upstream log). The batch side used the helpers with
 | SevenNet 7net-omni `matpes_pbe` + D3, FlashTP | 13.9 s | 2.27 s | 1.31 s | 10.5× | 225 s (69 steps on average) | 33.2 s | 6.8× |
 | UMA uma-s-1p2p1 `omat` + D3 | 19.4 s | 4.73 s | 3.51 s | 5.5× | 388 s (84 steps) | 108 s | 3.6× |
 
-- All 64 batch relaxations converged with both models. The first call learns
+- All 64 batch relaxations converged with both models. The first call finds
   the batch size while computing, so it is only 1.0–1.2 s slower than a
   repeat, and 6.1× (SevenNet) and 4.1× (UMA) faster than the ASE loop.
 - The ASE loops ran 30–60 % slower than in the first run at `9671afd`
@@ -141,7 +141,7 @@ slab, at `adac0d7` (`mole` part; it ran as the pre-merge
   at 9.2 ms per slab at 64 slabs, but needed 24 GiB instead of 7.8 GiB, and
   128 slabs ran out of the slice's 46 GiB.
 - The planner on 256 slabs at `239f6b4` (`planner` part; cap 70 % of 46 GiB
-  free, 32 GiB): `batch_singlepoint` learnt the size from the slabs
+  free, 32 GiB): `batch_singlepoint` measured the size on the slabs
   themselves in pairs of 1 to 64. SevenNet + D3 went from 47 ms per slab
   alone to 5.7 ms at 32 (4.2 GiB); UMA from 58 ms to 12.8 ms at 64
   (7.3 GiB). Both ran out of input before the search stopped. The first call

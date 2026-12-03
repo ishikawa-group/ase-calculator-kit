@@ -205,20 +205,28 @@ These are deliberate design decisions, not oversights.
     (`nonperiodic_error`, MatterSim).
     With `autobatcher` true (`"auto"` on CUDA) the helpers choose the batch
     size themselves (user decision for 0.7.0: at most
-    `max_memory_fraction=0.7` of the GPU memory free at that moment): sizes
-    double until a doubling gains less than 3 %, the next size would pass the
-    cap, OOM (both messages: orb's torch-sim 0.6.0 knows only PyTorch's), or
-    the input runs out, and the smallest size within 2 % of the fastest wins.
-    The target is throughput, not capacity: past a few dozen slabs the time
-    per structure stops falling while memory keeps growing.
-    `batch_singlepoint` learns the size from the input itself
+    `max_memory_fraction=0.7` of the GPU memory free at the start of each
+    call): sizes double until a doubling gains less than 3 %, the next size
+    would pass the cap, OOM (both messages: orb's torch-sim 0.6.0 knows only
+    PyTorch's), or the input runs out, and the smallest size within 2 % of the
+    fastest wins. The target is throughput, not capacity: past a few dozen
+    slabs the time per structure stops falling while memory keeps growing.
+    `batch_singlepoint` measures the size on the input itself
     (`_singlepoint_group`): structures, largest first, run in batches of 1, 1,
     2, 2, 4, 4, ... (warm-up, then timed per metric unit), every result is
     kept, and the rest is packed at the chosen size, so the search computes
-    nothing twice; a later larger input carries on from the largest size
-    measured. One size that is not 3 % faster than the fastest so far is
-    forgiven there (each size is timed once, and a larger batch costs nothing
-    because its results are kept); two in a row stop it.
+    nothing twice. Each size is checked against the cap before it runs,
+    scaled from the largest batch whose memory was read (a missing reading
+    never counts as fitting). One size that is not 3 % faster than the
+    fastest so far is forgiven there (each size is timed once, and a larger
+    batch costs nothing because its results are kept); two in a row stop it,
+    and the count carries over to the next call (`misses`). When too few
+    structures are left to time the next size, they run as one batch if no
+    size is pending as slower and they fit; with one pending, the search ends
+    and the rest is packed at the chosen size. The plan records the largest
+    batch run, timed or not (`covered`, `used_at_covered`), so a later
+    similar input reuses it; a later larger one carries on from the largest
+    size measured. Without both, 5 structures ran as 4 + 1 on every call.
     `batch_relax`/`batch_md` need the size first and time copies of the
     largest structure (`_plan_batch`). Do not go back to torch-sim's probe,
     which grows to OOM or 500 000 atoms (1083 s for five UMA structures on an
@@ -227,8 +235,14 @@ These are deliberate design decisions, not oversights.
     all helpers, and reused within 25 % of the measured structure's metric (a
     slab's metric follows its bounding box, so relaxed outputs never match
     exactly) when the search was complete or the input is within 25 % of the
-    largest batch it ran; such an input stays one batch only if that batch's
-    measured memory, scaled to it, is under the cap (`used_at_covered`). The
+    largest batch it ran. While the largest size timed was still the fastest
+    with nothing pending, an input up to twice the largest batch run is one
+    batch, if that batch's memory scaled to it fits the cap. Every reuse
+    reads the free memory first (`_free_memory` counts PyTorch's cached
+    blocks and never empties the cache, which would make each call allocate
+    again) and picks among the measured sizes that fit now (`_choose`); the
+    stored plan is not changed, so the chosen size returns when the memory
+    does. The
     metric is torch-sim's formula, computed once on the CPU
     (`_memory_metrics`; models differ: fairchem declares `n_atoms`, most
     others `n_atoms_x_density`). Single points call the model directly:

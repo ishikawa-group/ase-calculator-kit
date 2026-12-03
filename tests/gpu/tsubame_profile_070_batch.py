@@ -34,15 +34,22 @@ structures are the benchmark slabs of ``tsubame_validation_070_batch.py``
     blocks, so that the split's block-offset path runs as well. Each case
     also reruns upstream to show the baseline is exact.
 ``planner``
-    SevenNet + D3 and UMA: the first ``batch_singlepoint`` on 256 slabs (which
-    chooses the batch size), a repeat, one batch without the planner, and
-    relaxations and MD under the plan (torch-sim recomputes the metric of
-    partly periodic slabs per structure in float32 there).
+    SevenNet + D3 and UMA, per call: time, the batch partition (structures per
+    forward pass), PyTorch's peak memory against 70 % of the memory free, and
+    the stored plan. Four ``batch_singlepoint`` calls on 256 slabs (the first
+    finds the batch size; the last two show the settled speed), one batch
+    without the planner, relaxations and MD under the plan (torch-sim
+    recomputes the metric of partly periodic slabs per structure in float32
+    there), four calls each on 5 and 100 slabs from an empty plan cache
+    against one batch, and last, the 256-slab plan restored while a held
+    tensor leaves 70 % of the free memory below the chosen batch's, then
+    released again.
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 import gc
 import json
 import os
@@ -58,6 +65,7 @@ from ase.build import add_adsorbate, fcc111
 sys.path.insert(0, str(Path(__file__).parent))
 from tsubame_validation_070_batch import _benchmark_slabs  # noqa: E402
 
+from ase_calculator_kit import batch as kit_batch  # noqa: E402
 from ase_calculator_kit import (  # noqa: E402
     batch_md,
     batch_relax,
@@ -447,46 +455,108 @@ def mole_exact(slabs) -> dict:
     return record
 
 
+def _hold(nbytes: int):
+    """A CUDA tensor of ``nbytes`` bytes, standing in for another model's memory."""
+    return torch.empty(int(nbytes), dtype=torch.uint8, device="cuda")
+
+
+def _sp_call(model, structures, parts: list, **kwargs) -> tuple[dict, list]:
+    """One ``batch_singlepoint`` call: time, partition, peak memory and cap."""
+    parts.clear()
+    device = torch.device("cuda")
+    cap = 0.7 * kit_batch._free_memory(device)
+    base = torch.cuda.memory_allocated()
+    torch.cuda.reset_peak_memory_stats()
+    out: list = []
+    record: dict = {}
+    try:
+        seconds = _timed(lambda: out.extend(batch_singlepoint(structures, model, **kwargs)))
+        record["ms_per_structure"] = 1e3 * seconds / len(structures)
+    except torch.OutOfMemoryError as exc:
+        record["oom"] = str(exc).splitlines()[0]
+    record["partition"] = list(parts)
+    record["peak_gib"] = (torch.cuda.max_memory_allocated() - base) / 2**30
+    record["cap_gib"] = cap / 2**30
+    return record, out
+
+
 def planner(slabs) -> list[dict]:
     records = []
+    key = (tuple(bool(p) for p in slabs[0].pbc), 0.7)
     for backend, kwargs in (("sevennet", SEVENNET_D3), ("uma", {"task": "omat"})):
         record: dict = {"backend": backend, "kwargs": kwargs}
+        model = None
         try:
             start = time.perf_counter()
             model = get_batch_calculator(backend, device="cuda", **kwargs)
             record["load_s"] = time.perf_counter() - start
-            n = len(slabs)
-            first: list = []
-            record["singlepoint_first_call_s"] = _timed(lambda: first.extend(batch_singlepoint(slabs, model)))
-            record["plans_after_first_call"] = _plans(model)
-            record["singlepoint_repeat_ms_per_structure"] = (
-                1e3 * _timed(lambda: batch_singlepoint(slabs, model)) / n
-            )
-            try:
-                one: list = []
-                seconds = _timed(lambda: one.extend(batch_singlepoint(slabs, model, autobatcher=False)))
-                record["singlepoint_one_batch_ms_per_structure"] = 1e3 * seconds / n
+            parts: list = []
+            hook = model.register_forward_pre_hook(lambda module, args: parts.append(int(args[0].n_systems)))
+
+            calls, first = [], []
+            for k in range(4):
+                call, out = _sp_call(model, slabs, parts, autobatcher=True)
+                call["plans"] = _plans(model)
+                calls.append(call)
+                if k == 0:
+                    first = out
+            record["sp256"] = calls
+            one, out = _sp_call(model, slabs, parts, autobatcher=False)
+            record["one_batch_256"] = one
+            if out:
                 record["planned_vs_one_batch_max_abs_dE"] = float(
-                    max(abs(a.get_potential_energy() - b.get_potential_energy()) for a, b in zip(first, one))
+                    max(abs(a.get_potential_energy() - b.get_potential_energy()) for a, b in zip(first, out))
                 )
-            except torch.OutOfMemoryError as exc:
-                record["singlepoint_one_batch_oom"] = str(exc).splitlines()[0]
+            saved = copy.deepcopy(dict(model._kit_batch_plans))
             _free()
 
             relaxed: list = []
             record["relax_s"] = _timed(
-                lambda: relaxed.extend(batch_relax(slabs[:64], model, fmax=0.05, max_steps=500))
+                lambda: relaxed.extend(batch_relax(slabs[:64], model, fmax=0.05, max_steps=500, autobatcher=True))
             )
             record["relax_converged"] = int(sum(a.info["converged"] for a in relaxed))
             record["plans_after_relax"] = _plans(model)
             frames: list = []
             record["md_s"] = _timed(
-                lambda: frames.extend(batch_md(slabs[:32], model, temperature_K=300, steps=20, seed=1))
+                lambda: frames.extend(
+                    batch_md(slabs[:32], model, temperature_K=300, steps=20, seed=1, autobatcher=True)
+                )
             )
             record["md_finite"] = bool(all(np.isfinite(f.get_potential_energy()) for f in frames))
+            _free()
+
+            for n in (5, 100):
+                model._kit_batch_plans.clear()
+                record[f"sp{n}"] = [_sp_call(model, slabs[:n], parts, autobatcher=True)[0] for _ in range(4)]
+                record[f"sp{n}_plans"] = _plans(model)
+                record[f"one_batch_{n}"] = [_sp_call(model, slabs[:n], parts, autobatcher=False)[0] for _ in range(2)]
+                _free()
+
+            # Another model on the GPU: hold enough that 70 % of what is left
+            # is below the chosen batch's memory, then let it go again.
+            model._kit_batch_plans.clear()
+            model._kit_batch_plans.update(saved)
+            device = torch.device("cuda")
+            free = kit_batch._free_memory(device)
+            best = kit_batch._choose(saved[key]["measured"], 0.7 * free)
+            record["held_for_batch_gib"] = best[2] / 2**30
+            held = _hold(free - best[2])
+            record["held_gib"] = held.numel() / 2**30
+            record["held_call"] = _sp_call(model, slabs, parts, autobatcher=True)[0]
+            record["held_relax_limit"] = kit_batch._batch_limit(model, slabs[:64], True, 0.7)[0]
+            del held
+            _free()
+            record["released_call"] = _sp_call(model, slabs, parts, autobatcher=True)[0]
+            record["released_relax_limit"] = kit_batch._batch_limit(model, slabs[:64], True, 0.7)[0]
+            record["plans_at_end"] = _plans(model)
+            hook.remove()
         except Exception as exc:  # noqa: BLE001 - report and go on
             record["error"] = repr(exc)
-        print("planner", backend, {k: v for k, v in record.items() if not k.startswith("plans")}, flush=True)
+        brief = {
+            k: v for k, v in record.items()
+            if not k.startswith("plans") and not k.endswith("plans") and k != "sp256"
+        }
+        print("planner", backend, brief, flush=True)
         records.append(record)
         model = None
         _free()

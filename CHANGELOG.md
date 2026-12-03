@@ -30,16 +30,20 @@ automatically (release preparation: 2026-12-03).
 - **The helpers choose the batch size for speed, under a memory cap.** They take
   the smallest batch within 2 % of the fastest, among sizes whose measured
   memory stayed under `max_memory_fraction` (new keyword, default 0.7) of the
-  GPU memory free at that moment, doubling the size until a doubling gains less
-  than 3 %. `batch_singlepoint` learns the size from the input itself: the
-  structures, largest first, run in batches of 1, 1, 2, 2, 4, 4, ... and every
-  result is kept, so the calculation starts at once and nothing is computed
-  twice; one size that is not faster is forgiven there. `batch_relax` and
+  GPU memory free at the start of each call, doubling the size until a doubling
+  gains less than 3 %. `batch_singlepoint` measures the size on the input
+  itself: the structures, largest first, run in batches of 1, 1, 2, 2, 4, 4, ...
+  and every result is kept, so the calculation starts at once and nothing is
+  computed twice; one size that is not faster is forgiven there. A remainder too
+  short to time the next size runs as one batch when it fits, and repeated calls
+  on the same input settle within two or three calls. `batch_relax` and
   `batch_md` time copies of the largest structure first (a few seconds) unless a
   plan is stored. torch-sim's own probe grows to out-of-memory or 500 000 atoms
   (five UMA structures: 1083 s on an H100 MIG slice) and `ts.optimize` runs it
   two or three times per call. Plans are kept on the model per `pbc` and reused
-  for structures within 25 % of the measured size. Single points call the model
+  for structures within 25 % of the measured size, at the fastest measured size
+  that fits the memory free at that call, so another model loaded on the same
+  GPU later shrinks the batch instead of running out of memory. Single points call the model
   directly instead of `ts.static`, whose per-call memory metric on the GPU cost
   as much as SevenNet's forward pass; relaxations refill the batch as structures
   converge. Warp's "Failed to allocate" counts as out of memory, which torch-sim
