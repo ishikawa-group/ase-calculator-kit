@@ -54,6 +54,17 @@ from ase_calculator_kit import (
 #: order: round-off, not physics. A wrong modal/task/head, a lost D3 term or a
 #: dropped charge moves energies by 1e-2 eV/atom or more.
 ENERGY_TOL_EV_PER_ATOM = 1e-4
+
+
+def _energy_tol(energy: float, n_atoms: int) -> float:
+    """1e-4 eV/atom, or two float32 spacings of the total energy per atom.
+
+    An OMol25 model's total energy for OH- is about -2060 eV, where one
+    float32 spacing is 2.4e-4 eV: for two atoms the plain gate is finer than
+    float32 can resolve, and batch composition alone moves it by a spacing.
+    """
+    spacing = float(np.spacing(np.float32(abs(energy))))
+    return max(ENERGY_TOL_EV_PER_ATOM, 2 * spacing / n_atoms)
 FORCE_TOL_EV_PER_A = 5e-3
 STRESS_TOL_EV_PER_A3 = 1e-3
 FMAX = 0.05
@@ -213,7 +224,8 @@ def check_config(backend: str, label: str, kwargs: dict, structures, ase_extra: 
         df = float(np.abs(result.get_forces(apply_constraint=False) - ref["forces"]).max())
         worst["energy"] = max(worst["energy"], de)
         worst["forces"] = max(worst["forces"], df)
-        check(f"singlepoint[{index}] {atoms.get_chemical_formula()} energy", de < ENERGY_TOL_EV_PER_ATOM, dE_per_atom=de)
+        tol = _energy_tol(ref["energy"], len(atoms))
+        check(f"singlepoint[{index}] {atoms.get_chemical_formula()} energy", de < tol, dE_per_atom=de, tol=tol)
         check(f"singlepoint[{index}] {atoms.get_chemical_formula()} forces", df < FORCE_TOL_EV_PER_A, dF=df)
         if "stress" in ref and "stress" in result.calc.results:
             ds = float(np.abs(result.get_stress() - ref["stress"]).max())
