@@ -47,6 +47,9 @@ assert all(atoms.info["converged"] for atoms in relaxed)
 # Cell relaxation (fully periodic structures)
 bulk_relaxed = batch_relax(bulk_list, model, fmax=0.02, relax_cell=True)
 
+# Another optimizer, with its own settings
+relaxed = batch_relax(atoms_list, model, optimizer="lbfgs", max_step=0.1)
+
 # The same MD protocol on every structure
 final = batch_md(atoms_list, model, temperature_K=300, steps=10_000,
                  timestep_fs=1.0, ensemble="nvt_langevin", seed=0)
@@ -69,6 +72,24 @@ fine-tunes, MACE heads, and the D3 policy table. Every helper:
   the measurement;
 - splits inputs by `pbc` (torch-sim batches only equal `pbc`), so gas
   molecules and slabs can be passed together.
+
+### Optimizers
+
+`batch_relax(optimizer=...)` takes torch-sim's optimizers; extra keywords are
+that optimizer's settings and reach torch-sim's init or step function by name
+(`ts.optimize` itself passes them to the step only, so e.g. BFGS's `max_step`
+would raise there).
+
+| `optimizer=` | Method | Settings (defaults) |
+|---|---|---|
+| `"fire"` (default) | FIRE with ASE's update (`fire_flavor="ase_fire"`) and ASE's defaults | `dt_start` (0.1), `dt_max` (1.0), `max_step` (0.2 Å), `n_min`, `f_inc`, `f_dec`, `alpha_start`, `f_alpha` |
+| `"lbfgs"` | L-BFGS | `max_history` (20), `max_step` (0.2 Å), `step_size`, `alpha`, `curvature_eps` |
+| `"bfgs"` | BFGS with a dense 3N×3N Hessian per structure | `max_step` (0.2 Å), `alpha` (70) |
+| `"gradient_descent"` | Steepest descent, for comparisons | `pos_lr`, `cell_lr` |
+
+All four keep `FixAtoms` atoms in place (`tests/test_batch_torchsim.py`); the
+GPU validation ran FIRE. An unknown setting raises `TypeError` listing the
+accepted ones.
 
 ## Using torch-sim directly
 

@@ -294,3 +294,45 @@ def test_relaxed_structures_reuse_the_memory_measurement(monkeypatch):
     measured = len(calls)
     batch_singlepoint(relaxed, model, autobatcher=True)
     assert len(calls) == measured
+
+
+def test_optimizer_settings_reach_init_and_step():
+    """ts.optimize gives **kwargs to the step only; init settings must not raise."""
+    from ase_calculator_kit.batch import _split_optimizer_kwargs
+
+    init, step = _split_optimizer_kwargs(
+        ts, ts.Optimizer.fire, {"dt_start": 0.05, "dt_max": 0.5, "fire_flavor": "vv_fire"}
+    )
+    assert init == {"dt_start": 0.05, "fire_flavor": "vv_fire"}
+    assert step == {"dt_max": 0.5, "fire_flavor": "vv_fire"}
+
+    init, step = _split_optimizer_kwargs(ts, ts.Optimizer.bfgs, {"max_step": 0.1})
+    assert init == {"max_step": 0.1} and step == {}
+    init, step = _split_optimizer_kwargs(ts, ts.Optimizer.lbfgs, {"max_step": 0.1})
+    assert init == {} and step == {"max_step": 0.1}
+
+    with pytest.raises(TypeError, match="'maxstep'.*max_step"):
+        _split_optimizer_kwargs(ts, ts.Optimizer.bfgs, {"maxstep": 0.1})
+
+
+@pytest.mark.parametrize(
+    ("optimizer", "settings"),
+    [
+        ("fire", {"dt_start": 0.05, "dt_max": 0.5}),
+        ("lbfgs", {"max_history": 10, "max_step": 0.1}),
+        ("bfgs", {"max_step": 0.1, "alpha": 50.0}),
+        ("gradient_descent", {}),
+    ],
+)
+def test_every_optimizer_relaxes_and_honours_fixatoms(optimizer, settings):
+    model = _lj_model()
+    slab = _slab()
+    fixed = slab.constraints[0].get_indices()
+
+    relaxed, cluster = batch_relax(
+        [slab, _cluster()], model, optimizer=optimizer, fmax=0.01, max_steps=3000, **settings
+    )
+
+    np.testing.assert_allclose(relaxed.positions[fixed], slab.positions[fixed], atol=1e-12)
+    assert relaxed.info["converged"] and cluster.info["converged"]
+    assert np.linalg.norm(relaxed.get_forces(), axis=1).max() < 0.01

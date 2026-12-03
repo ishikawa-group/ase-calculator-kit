@@ -31,6 +31,8 @@ forces, and stress when the structure has a periodic axis.
 from __future__ import annotations
 
 from collections.abc import Sequence
+import importlib
+import inspect
 from typing import Any
 
 import numpy as np
@@ -319,6 +321,45 @@ def batch_singlepoint(
     return out  # type: ignore[return-value]
 
 
+def _keyword_names(fn) -> tuple[set[str], bool]:
+    params = inspect.signature(fn).parameters.values()
+    names = {
+        p.name for p in params
+        if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)
+        and p.name not in ("state", "model", "cell_filter")
+    }
+    return names, any(p.kind is p.VAR_KEYWORD for p in params)
+
+
+def _split_optimizer_kwargs(ts, method, kwargs: dict[str, Any]) -> tuple[dict, dict]:
+    """Send each optimizer keyword to the torch-sim function that takes it.
+
+    ``ts.optimize`` hands ``**optimizer_kwargs`` to the step function only, so
+    a setting the init function reads (FIRE's ``dt_start``, BFGS's
+    ``max_step``/``alpha``, L-BFGS's ``step_size``) would raise. A name both
+    take (FIRE's ``fire_flavor``, ``alpha_start``) goes to both, which keeps
+    them consistent. Unknown names raise with the accepted ones listed.
+    """
+    if not kwargs:
+        return {}, {}
+    registry = importlib.import_module("torch_sim.optimizers").OPTIM_REGISTRY
+    init_fn, step_fn = registry[method]
+    init_names, _ = _keyword_names(init_fn)
+    step_names, step_takes_any = _keyword_names(step_fn)
+    unknown = sorted(set(kwargs) - init_names - step_names)
+    if unknown and not step_takes_any:
+        raise TypeError(
+            f"optimizer={method.value!r} has no setting {', '.join(map(repr, unknown))}; "
+            f"it accepts {', '.join(sorted(init_names | step_names))}."
+        )
+    init = {k: v for k, v in kwargs.items() if k in init_names}
+    step = {
+        k: v for k, v in kwargs.items()
+        if k in step_names or (step_takes_any and k not in init_names)
+    }
+    return init, step
+
+
 def batch_relax(
     atoms: Atoms | Sequence[Atoms],
     model,
@@ -355,7 +396,11 @@ def batch_relax(
     steps_between_swaps:
         How often convergence is checked and the batch refilled.
     **optimizer_kwargs:
-        Passed to the torch-sim optimizer step.
+        Settings of the torch-sim optimizer, sent by name to its init and/or
+        step function, e.g. ``max_step=0.1`` (Angstrom; all three methods),
+        ``dt_start``/``dt_max`` (FIRE), ``max_history`` (L-BFGS) or ``alpha``
+        (BFGS initial Hessian). An unknown name raises ``TypeError`` listing
+        the accepted ones.
 
     Returns
     -------
@@ -372,7 +417,9 @@ def batch_relax(
     convergence = ts.generate_force_convergence_fn(
         force_tol=fmax, include_cell_forces=relax_cell
     )
-    init_kwargs = {"cell_filter": ts.CellFilter(cell_filter)} if relax_cell else None
+    init_kwargs, step_kwargs = _split_optimizer_kwargs(ts, method, optimizer_kwargs)
+    if relax_cell:
+        init_kwargs["cell_filter"] = ts.CellFilter(cell_filter)
 
     out: list[Atoms | None] = [None] * len(atoms_list)
     for group in _group_by_pbc(atoms_list):
@@ -387,8 +434,8 @@ def batch_relax(
             max_steps=max_steps,
             steps_between_swaps=steps_between_swaps,
             autobatcher=batching,
-            init_kwargs=init_kwargs,
-            **optimizer_kwargs,
+            init_kwargs=init_kwargs or None,
+            **step_kwargs,
         )
         converged = convergence(final, None).detach().cpu().numpy()
         n = final.n_systems

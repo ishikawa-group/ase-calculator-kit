@@ -18,7 +18,9 @@ automatically (release preparation: 2026-12-03).
   (energy, forces, stress for periodic structures) and `info`, tags, masses and
   constraints kept. They carry `FixAtoms` into torch-sim and refuse any other ASE
   constraint, read and validate `atoms.info` charge/multiplicity for molecular
-  models, converge relaxations on `fmax` (`info["converged"]` per structure),
+  models, converge relaxations on `fmax` (`info["converged"]` per structure;
+  `optimizer="fire"` by default, or `"lbfgs"`/`"bfgs"`/`"gradient_descent"`, with
+  each setting routed to torch-sim's init or step function by name),
   relax cells through torch-sim's Frechet filter, split inputs by `pbc`, and
   size batches to GPU memory on CUDA. Plain `ts.optimize(system=atoms_list)`
   drops FixAtoms and `atoms.info` and converges on energy (torch-sim 0.6.2).
