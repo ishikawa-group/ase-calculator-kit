@@ -12,12 +12,15 @@ batch in Python and applies each overlapping system's mixed weights to
 of the whole block plus an addition, so the backward pass behind the forces
 grows with the number of systems per block times the block: measured on an
 H100 MIG slice, UMA's time per slab rose from 18 ms at 8 slabs to 35 ms at 64
-and stayed there once the edges filled a block.
+and 37 ms at 256.
 
 Here the overlaps are found with NumPy and ``torch.split`` hands out the same
 pieces; its backward is one concatenation. Each system still goes through the
-same ``linear_with_folded_batch`` call with the same weights, so the results
-agree to round-off; the GPU validation measures it.
+same ``linear_with_folded_batch`` call with the same weights. On the GPU the
+results differed from upstream's as much as upstream's differ between two
+runs (forces up to 1.2e-3 against 9.2e-4 eV/Å, from non-deterministic
+scatter-adds), and the time per slab stayed at 13 ms from 32 slabs to 256
+(``tests/gpu/tsubame_profile_070_batch.py --parts mole``).
 
 The split is bound to the MOLE instances of one kit model only, after the
 installed fairchem-core version and the source of ``MOLE.forward`` have been

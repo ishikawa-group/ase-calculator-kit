@@ -10,10 +10,9 @@ model that evaluates a whole batch per call.
 Batch mode does not help **one large system** (a single 2000-atom MD cell
 already fills the GPU); keep `get_calculator` there. How much it helps depends
 on the model: for 256 single points and 64 relaxations of 37-atom slabs on an
-H100 MIG slice, SevenNet ran 5–6× faster and UMA 1.3–1.5× faster than one ASE
-call per structure, once the GPU memory had been measured. That measurement
-made UMA's first call on the 256 slabs take 187 s against 12.8 s for the ASE
-loop, so a one-off UMA run is slower in batch mode
+H100 MIG slice, SevenNet + D3 ran 12.5× and 7.3× faster than one ASE call per
+structure, and UMA + D3 5.0× and 3.4×. The first call includes choosing the
+batch size, about 4 s, and was still 2.2–2.5× faster than the ASE loop
 ([Validation records](validation-records.md#throughput)).
 
 ## Install
@@ -72,21 +71,36 @@ fine-tunes, MACE heads, and the D3 policy table. Every helper:
   NaN from the model stays a NaN; nothing is dropped;
 - checks every structure (constraints, charge/spin, structures the model
   refuses) before computing anything;
-- sizes batches to GPU memory on CUDA (`autobatcher="auto"`), and puts all
-  structures in one batch on the CPU;
-- measures the GPU memory limit once per `pbc` and keeps it on the model.
-  torch-sim measures by running the model on ever larger copies of the
-  structures until the GPU runs out of memory or 500 000 atoms are reached,
-  which took 18 minutes for UMA on an H100 MIG slice; the kit stops at four
-  times the atoms of the input (at least 1000), which took seconds. Later
-  calls with structures within 25 % of the measured size range (relaxed
-  outputs, the next batch of candidates) reuse the limit, and measure again
-  only when they hold more atoms than the measurement covered. For a large
-  model the measurement still dominates a first call (UMA, 256 slabs: 187 s,
-  against 9.5 s for the repeat); pass `autobatcher=False` when the whole input
-  surely fits in GPU memory;
+- chooses the batch size on CUDA (`autobatcher="auto"`) and puts all
+  structures in one batch on the CPU (see [Batch size](#batch-size));
 - splits inputs by `pbc` (torch-sim batches only equal `pbc`), so gas
   molecules and slabs can be passed together.
+
+### Batch size
+
+Bigger batches are faster only up to a point, and a full GPU is not the
+goal. On an H100 MIG slice, UMA took 70 ms for one 37-atom slab, 15 ms per
+slab in a batch of 8 and 12 ms from 32 on, while its memory kept growing with
+the batch. The helpers therefore time the largest structure of the input in
+batches of 1, 2, 4, ... copies (ending at the input's size) and take the
+smallest size within 2 % of the fastest, never more than
+`max_memory_fraction` of the GPU memory free at that moment (0.7 by default,
+at most 0.95). The search stops as soon as a doubling gains less than 3 %;
+it took about 4 s for SevenNet and for UMA, which settled on 64–128 and 32–64
+slabs per batch. The choice is kept on the model per `pbc`, so later calls
+with structures within 25 % of the measured size (relaxed outputs, the next
+batch of candidates) start at once.
+
+- `batch_singlepoint` packs the structures into batches and calls the model
+  directly. Going through `ts.static` recomputed torch-sim's memory metric on
+  the GPU at every call, which cost as much as SevenNet's forward pass.
+- `batch_relax` refills the batch as structures converge (torch-sim's
+  `InFlightAutoBatcher` under the chosen size), so slow structures do not
+  hold up the rest.
+- `batch_md` packs once: every structure runs the same number of steps.
+
+`autobatcher=False` runs everything as one batch; a torch-sim
+`BinningAutoBatcher` / `InFlightAutoBatcher` you built is used as it is.
 
 ### Optimizers
 
@@ -126,6 +140,11 @@ final = ts.optimize(
 relaxed = final.to_atoms()
 ```
 
+`autobatcher=True` there runs torch-sim's own memory probe, which grows the
+batch until the GPU runs out of memory or 500 000 atoms are reached (18 minutes
+for five UMA structures on an H100 MIG slice) and runs two or three times per
+`ts.optimize` call; the `batch_*` helpers choose the size in seconds instead.
+
 Passing `atoms_list` to `ts.optimize` directly gets three things silently
 wrong (torch-sim 0.6.2):
 
@@ -145,7 +164,7 @@ only positions, cell and numbers; the `batch_*` helpers keep everything.
 | Backend | Batch | Notes |
 |---|:--:|---|
 | `sevennet` | ✅ | sevenn's `SevenNetModel`; FlashTP auto on CUDA |
-| `uma`, `fairchem` | ✅ | fairchem's `FairChemModel`, always the FP32 `"batch"` preset (Nitro assumes one fixed system); `inference_settings=` is refused |
+| `uma`, `fairchem` | ✅ | fairchem's `FairChemModel`, always the FP32 `"batch"` preset (Nitro assumes one fixed system); `inference_settings=` is refused; MOLE layers split per system by the kit (below) |
 | `esen` | ✅ | OMol25 checkpoints; charge and spin required |
 | `mattersim` | ✅ | MatterSim's `TorchSimWrapper`; structures with no periodic axis are refused (below) |
 | `nequip` | ✅ | `NequIPTorchSimCalc` from the same pinned OAM package |
@@ -168,6 +187,18 @@ mattersim 1.2.5's torch-sim wrapper builds their placeholder box itself, and
 for a rattled `molecule("H2O")` it returned a NaN energy where the ASE path
 returns a number. Compute such molecules with `get_calculator("mattersim")`;
 slabs and bulk are unaffected.
+
+UMA's batch model runs fairchem's mixture-of-linear-experts layers unmerged.
+Upstream cuts every system out of the batch with a slice whose backward pass
+allocates the whole block of edges again, so UMA got slower per structure as
+the batch grew (18 ms at 8 slabs, 35 ms at 64, 37 ms at 256). The kit binds a
+`torch.split` version of the same layer to its own UMA batch model only: the
+same weights and arithmetic per system, and 13 ms per slab from 32 up to 256.
+Its results differ from upstream's as much as upstream's differ from a rerun
+of themselves (forces: up to 1.2e-3 against 9.2e-4 eV/Å; GPU scatter-adds are
+not deterministic). It applies to
+fairchem-core 2.24.0, whose source it checks; any other version keeps
+upstream's layer and warns.
 
 `device="mps"` is refused in batch mode until a batch run on Apple Silicon has
 been measured (see [Devices](devices.md)).

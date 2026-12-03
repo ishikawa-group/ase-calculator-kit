@@ -71,6 +71,8 @@ src/ase_calculator_kit/
   backends/dft/      vasp.py espresso.py cp2k.py pyscf.py _pyscf_support.py
   py.typed           PEP 561 marker; keep it listed in [tool.setuptools.package-data]
 tests/               fast unit tests + test_singlepoint_cpu.py (marked slow)
+tests/gpu/           tsubame_*.py: validation and profiling scripts for a GPU
+                     node (not collected by pytest; run by hand per release)
 constraints.txt      exact tested versions behind the pyproject ranges
 examples/            run_all_models.py, examples/dft/*.yaml
 docs/models.md       per-model training functional and dispersion policy
@@ -279,7 +281,7 @@ uv venv .venv-batch && uv pip install --python .venv-batch/bin/python \
 # so drop constraints.txt's torch-sim line for that environment:
 grep -v '^torch-sim-atomistic==' constraints.txt > /tmp/c-orb.txt
 uv pip install --python .venv-orb/bin/python -e ".[orb,batch,dev]" -c /tmp/c-orb.txt
-# GPU parity and timings: tests/tsubame_validation_070_batch.py
+# GPU parity and timings: tests/gpu/tsubame_validation_070_batch.py
 ```
 
 - `addopts = "-m 'not slow'"` in `pyproject.toml` deselects the slow suite by
@@ -348,7 +350,7 @@ Three things make this go wrong, and all three have happened here:
   batch model gave unchanged numbers. Failures are loud, so the kit documents
   it (`docs/backends.md`, `docs/batch.md`) and does not restore the dtype:
   that would change nequip's own environment and needs the user's decision
-  plus a GPU re-validation. `tests/tsubame_validation_070_batch.py` refuses
+  plus a GPU re-validation. `tests/gpu/tsubame_validation_070_batch.py` refuses
   to run `nequip` together with anything else.
 
 - **mattersim's torch-sim wrapper computes NaN for some molecules.** Measured
@@ -371,7 +373,7 @@ Three things make this go wrong, and all three have happened here:
   ASE, batch and finite difference agree. The torch-sim path
   (`MaceTorchSimModel`, batch mode) agrees with the finite difference in both
   cases, so batch-vs-ASE parity checks for MACE slabs must compare stress
-  against finite differences, as `tests/tsubame_validation_070_batch.py` does.
+  against finite differences, as `tests/gpu/tsubame_validation_070_batch.py` does.
   Not fixed here (upstream physics, invariant 1); report upstream before
   patching.
 
@@ -391,7 +393,7 @@ Three things make this go wrong, and all three have happened here:
   `assert`, which `python -O` strips; keep that tuple equal to fairchem's
   `NAME_TO_INFERENCE_SETTING`. Prove Nitro engaged by
   `calc.predictor.inference_settings.nitro` and the model class
-  `UMANitroModel` (`tests/tsubame_validation_063_nitro.py`), not by the
+  `UMANitroModel` (`tests/gpu/tsubame_validation_063_nitro.py`), not by the
   returned numbers.
 
 - **UMA fine-tunes key the D3 policy by model name, not task.**

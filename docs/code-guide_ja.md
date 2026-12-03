@@ -235,7 +235,7 @@ CPUでは常にこの経路になる。`"turbo"`はfairchem-core 2.24で削除�
 `"nitro"`/`"multigpu"`を案内する`ValueError`で拒否する。
 
 fairchem-core 2.24.0・torch 2.13.0、H100（MIG 3g.47gb）で
-`tests/tsubame_validation_063_nitro.py`により実測した。fcc Cuをrattleした同一系
+`tests/gpu/tsubame_validation_063_nitro.py`により実測した。fcc Cuをrattleした同一系
 12フレーム、`task="omat"`、定常は最後の8フレーム平均、差は`"high-precision"`（FP32）比:
 
 | 設定 | 27原子: 初回 | 定常 | 512原子: 定常 | 最大⊿E | ⊿F rmse |

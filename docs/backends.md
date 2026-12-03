@@ -189,7 +189,7 @@ the explicit request is strict instead:
 | Model built, but no `IrrepsScatterGatterFusedConvolution` layer in it | warning, e3nn | `RuntimeError` (sevenn fell back) |
 
 `dispersion=True` wraps the FlashTP model exactly like the plain one; the D3
-term is torch-dftd's and does not use FlashTP. `tests/tsubame_validation_062_flash.py`
+term is torch-dftd's and does not use FlashTP. `tests/gpu/tsubame_validation_062_flash.py`
 is the GPU check behind the agreement claim. On an H100 MIG slice (369 atoms,
 `matpes_pbe`) it measured identical energies, forces within 1.2e-6 eV/Å, and
 a 5.1× faster force call (4.1× with D3).
@@ -373,7 +373,7 @@ molecule.calc = get_calculator("uma", model="uma-s-1p2p1-ft-d4rev")             
   reference energies, so single-atom energies may be unreliable.
 
 Checked on an H100 (MIG 4g.47gb), fairchem-core 2.24.0, torch 2.13.0, with
-[`tests/tsubame_validation_064_finetunes.py`](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/tests/tsubame_validation_064_finetunes.py):
+[`tests/gpu/tsubame_validation_064_finetunes.py`](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/tests/gpu/tsubame_validation_064_finetunes.py):
 twelve rattled frames per system, the kit default (task `"auto"`, Nitro) against
 `"high-precision"` (FP32):
 
@@ -421,7 +421,7 @@ path. `"turbo"` was removed in fairchem-core 2.24 and is refused here with a
 pointer to `"nitro"` / `"multigpu"`.
 
 Measured with fairchem-core 2.24.0 and torch 2.13.0 on an H100 (MIG 3g.47gb)
-with [`tests/tsubame_validation_063_nitro.py`](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/tests/tsubame_validation_063_nitro.py):
+with [`tests/gpu/tsubame_validation_063_nitro.py`](https://github.com/ishikawa-group/ase-calculator-kit/blob/main/tests/gpu/tsubame_validation_063_nitro.py):
 rattled fcc Cu, `task="omat"`, twelve frames of the same system, steady state
 averaged over the last eight, differences against `"high-precision"` (FP32):
 
