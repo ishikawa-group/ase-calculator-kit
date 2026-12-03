@@ -130,13 +130,16 @@ def _autobatcher(ts, model, state, autobatcher: Any, *, in_flight: bool) -> Any:
     """Turn ``autobatcher=True`` into a torch-sim batcher with a known memory limit.
 
     torch-sim sizes batches by running the model on ever larger copies of the
-    smallest and largest structure until the GPU runs out of memory. That takes
-    tens of seconds, and ``ts.optimize`` alone does it two or three times per
-    call. Here it is done once, with ``BinningAutoBatcher``, and the limit is
-    kept on the model per pbc, then reused while later inputs stay within 25 %
-    of the measured size range (torch-sim's ``memory_scales_with`` metric).
-    Inputs outside it are measured again. A torch-sim autobatcher passed in is
-    used as it is.
+    smallest and largest structure until the GPU runs out of memory or 500 000
+    atoms are reached. That takes minutes for a large model, and
+    ``ts.optimize`` alone does it two or three times per call. Here it is done
+    once, with ``BinningAutoBatcher``, and stops at four times the atoms of the
+    input (at least 1000): room for far more than the input holds buys
+    nothing. The limit is kept on the model per pbc, then reused while later
+    inputs stay within 25 % of the measured size range (torch-sim's
+    ``memory_scales_with`` metric) and either fit under it in one batch or
+    would not widen the probe. Other inputs are measured again. A torch-sim
+    autobatcher passed in is used as it is.
     """
     batching = _resolve_autobatcher(autobatcher, model)
     if batching is not True:
@@ -150,11 +153,19 @@ def _autobatcher(ts, model, state, autobatcher: Any, *, in_flight: bool) -> Any:
 
 
 _MEMORY_BAND = 1.25
+#: The probe stops at this many times the atoms of the input group (but at
+#: least _PROBE_MIN_ATOMS, at most torch-sim's own 500 000): measuring room
+#: for far more than the input holds is what made a first call on five UMA
+#: structures take 18 minutes on an H100 MIG slice.
+_PROBE_HEADROOM = 4
+_PROBE_MIN_ATOMS = 1_000
+_PROBE_MAX_ATOMS = 500_000
 
 
 def _memory_limit(ts, model, state) -> float:
     metrics = ts.autobatching.calculate_memory_scalers(state, model.memory_scales_with)
-    low, high = min(metrics), max(metrics)
+    low, high, total = min(metrics), max(metrics), sum(metrics)
+    wanted = min(max(_PROBE_HEADROOM * state.n_atoms, _PROBE_MIN_ATOMS), _PROBE_MAX_ATOMS)
     key = tuple(bool(p) for p in np.atleast_1d(state.pbc.detach().cpu().numpy()))
     cache = getattr(model, "_kit_memory_limits", None)
     if not isinstance(cache, dict):
@@ -165,20 +176,25 @@ def _memory_limit(ts, model, state) -> float:
             pass
     known = cache.get(key)
     if known is not None:
-        limit, measured_low, measured_high = known
+        limit, measured_low, measured_high, probed_atoms = known
         # The metric of a slab or molecule follows its bounding box, so a
         # relaxed or freshly generated structure never lands exactly inside
         # the measured range. Within this band it is the same kind of input;
         # the band is relative to the measured range, so it cannot drift.
-        if (
+        same_kind = (
             measured_low / _MEMORY_BAND <= low
             and high <= measured_high * _MEMORY_BAND
             and high <= limit
-        ):
+        )
+        # A probe that reached its atom cap without running out of memory
+        # returns a floor, not the capacity: reuse it when this input fits
+        # under it in one batch, or when a wider probe would not be wider.
+        if same_kind and (total <= limit or wanted <= probed_atoms):
             return limit
     probe = ts.BinningAutoBatcher(
         model=model,
         memory_scales_with=model.memory_scales_with,
+        max_atoms_to_try=wanted,
         max_memory_padding=0.9,  # what torch-sim's own runners use
         # torch-sim 0.6.0 (the version orb-models allows) recognises only the
         # first message; Warp's neighbour lists report "Failed to allocate".
@@ -195,7 +211,7 @@ def _memory_limit(ts, model, state) -> float:
         if torch.cuda.is_available():
             torch.cuda.synchronize()
             torch.cuda.empty_cache()
-    cache[key] = (limit, low, high)
+    cache[key] = (limit, low, high, wanted)
     return limit
 
 
@@ -319,9 +335,10 @@ def batch_singlepoint(
         ``"auto"`` (default) sizes batches to GPU memory on CUDA and puts
         everything in one batch on the CPU; ``True``/``False`` or a torch-sim
         ``BinningAutoBatcher`` are accepted too. The GPU memory limit is
-        measured once and kept on the model, so later calls with the same pbc
-        on structures within 25 % of the measured size skip the measurement
-        (tens of seconds).
+        measured up to four times the input's atoms and kept on the model, so
+        later calls with the same pbc on structures within 25 % of the
+        measured size skip the measurement, unless they hold more atoms than
+        it covered.
 
     Returns
     -------

@@ -342,6 +342,44 @@ def test_gpu_memory_is_measured_once_per_pbc_and_size_range(monkeypatch):
     assert len(calls) > measured
 
 
+def test_memory_probe_is_capped_at_the_input_and_widened_when_needed(monkeypatch):
+    """A probe to 500 000 atoms took 18 minutes for five UMA structures."""
+    import torch_sim.autobatching as autobatching
+
+    caps: list[int] = []
+    oom_at: dict = {"batches": None}
+
+    def fake_probe(state, model, max_atoms, **kwargs):
+        caps.append(max_atoms)
+        reachable = max(1, max_atoms // state.n_atoms)  # no OOM before the cap
+        return min(reachable, oom_at["batches"] or reachable)
+
+    monkeypatch.setattr(autobatching, "determine_max_batch_size", fake_probe)
+    model = _lj_model()
+    unit = _bulk()  # 8 atoms
+
+    batch_singlepoint([unit.copy() for _ in range(2)], model, autobatcher=True)
+    assert set(caps) == {1000}  # 4 x 16 atoms, raised to the floor
+    probes = len(caps)
+
+    batch_singlepoint([unit.copy() for _ in range(2)], model, autobatcher=True)
+    assert len(caps) == probes  # fits under the measured floor
+
+    many = [unit.copy() for _ in range(200)]  # 1600 atoms, more than the floor covers
+    batch_singlepoint(many, model, autobatcher=True)
+    assert set(caps[probes:]) == {4 * 1600}  # measured again, wider
+    probes = len(caps)
+    batch_singlepoint(many, model, autobatcher=True)
+    assert len(caps) == probes
+
+    oom_at["batches"] = 10  # the GPU fills up before the cap
+    huge = [unit.copy() for _ in range(1000)]
+    batch_singlepoint(huge, model, autobatcher=True)
+    probes = len(caps)
+    batch_singlepoint(huge, model, autobatcher=True)
+    assert len(caps) == probes  # a wider probe would not be wider: reused
+
+
 def test_relaxed_structures_reuse_the_memory_measurement(monkeypatch):
     """A slab's metric follows its bounding box, which relaxation changes."""
     import torch_sim.autobatching as autobatching

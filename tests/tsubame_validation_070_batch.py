@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import time
 import traceback
@@ -316,6 +317,21 @@ def _benchmark_slabs(count: int) -> list[Atoms]:
     return out
 
 
+class _ModeLog(logging.Handler):
+    """Collects the upstream log lines that announce a recompilation or fallback."""
+
+    MARKERS = ("compiled", "Now running with", "cannot serve", "fast path")
+
+    def __init__(self):
+        super().__init__(level=logging.WARNING)
+        self.lines: list[str] = []
+
+    def emit(self, record):
+        message = record.getMessage()
+        if any(marker in message for marker in self.MARKERS):
+            self.lines.append(message)
+
+
 def benchmark(backend: str, kwargs: dict, ase_extra: dict, device: str, n_single: int, n_relax: int) -> dict:
     import torch
 
@@ -323,7 +339,15 @@ def benchmark(backend: str, kwargs: dict, ase_extra: dict, device: str, n_single
     model = get_batch_calculator(backend, device=device, **kwargs)
     calc = get_calculator(backend, device=device, **kwargs, **ase_extra)
     slabs = _benchmark_slabs(n_single)
-    _ase_reference(calc, slabs[0])  # warm-up: weights, kernels, compilation
+    # Warm-up on several compositions: UMA's Nitro default recompiles and falls
+    # back (nitro -> multigpu -> general) at the first new composition, a
+    # one-off cost that must not land inside the timed ASE loop.
+    mode_log = _ModeLog()
+    logging.getLogger().addHandler(mode_log)
+    for atoms in slabs[: min(6, len(slabs))]:
+        _ase_reference(calc, atoms)
+    record["ase_mode_log_warmup"] = list(mode_log.lines)
+    mode_log.lines.clear()
 
     # The first batch call measures GPU memory (torch-sim's OOM probe), which
     # the model then keeps; time it separately from a repeat call.
@@ -338,6 +362,12 @@ def benchmark(backend: str, kwargs: dict, ase_extra: dict, device: str, n_single
         _ase_reference(calc, atoms)
     torch.cuda.synchronize()
     record["ase_singlepoint_s"] = time.perf_counter() - start
+    record["ase_mode_log_timed"] = list(mode_log.lines)
+    logging.getLogger().removeHandler(mode_log)
+    record["checks"].append({"name": "ASE side warm: no recompilation or fallback while timed",
+                             "ok": not record["ase_mode_log_timed"]})
+    if record["ase_mode_log_timed"]:
+        record["failures"].append("ASE side warm: no recompilation or fallback while timed")
     start = time.perf_counter()
     batch_singlepoint(slabs, model)
     torch.cuda.synchronize()
