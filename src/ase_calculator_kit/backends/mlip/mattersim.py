@@ -21,6 +21,19 @@ _MODEL_TO_LOAD_PATH = {
 }
 _DEFAULT_MODELS = {"1M", "MatterSim-v1.0.0-1M"}
 
+#: Measured with mattersim 1.2.5 on an H100: for a rattled molecule("H2O")
+#: with pbc=False the torch-sim wrapper's own placeholder box gave 7 graph
+#: edges instead of 6 and a NaN energy, while the ASE path returned
+#: -14.0715 eV; the same molecule shifted by +5 Angstrom matched it. Refused
+#: rather than worked around (invariant 13): the cause is upstream.
+NONPERIODIC_BATCH_ERROR = (
+    "MatterSim's batch model does not take structures with no periodic axis: "
+    "mattersim's torch-sim wrapper (checked with 1.2.5) builds their "
+    "placeholder box itself, and for a rattled water molecule it returned a "
+    "NaN energy where the ASE path returns a number. Compute gas-phase "
+    "molecules with get_calculator('mattersim'); slabs and bulk are fine."
+)
+
 
 def _policy_key(model: str) -> str:
     if model in {"1M", "MatterSim-v1.0.0-1M"}:
@@ -140,6 +153,12 @@ class MatterSimBackend(BaseBackend):
         The checkpoint and D3 policy are chosen as in :meth:`create_calculator`;
         extra keywords go to ``mattersim.torchsim.TorchSimWrapper``.
         ``device="mps"`` is refused until a batch run there has been measured.
+
+        Structures with no periodic axis (gas-phase molecules) are refused:
+        the wrapper puts them in a placeholder box itself, and for a rattled
+        ``molecule("H2O")`` that produced a NaN energy where the ASE path
+        returns a number. Compute molecules with :meth:`create_calculator`;
+        slabs and bulk are unaffected.
         """
         d3_xc = precheck_dispersion_xc(
             self.name, _policy_key(model), dispersion=dispersion,
@@ -168,4 +187,5 @@ class MatterSimBackend(BaseBackend):
             dispersion_damping=dispersion_damping,
             dispersion_cutoff=dispersion_cutoff,
             dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,
+            nonperiodic_error=NONPERIODIC_BATCH_ERROR,
         )

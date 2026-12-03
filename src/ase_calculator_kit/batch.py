@@ -84,6 +84,30 @@ def _fixed_indices(atoms: Atoms, index: int) -> list[int]:
     return sorted(fixed)
 
 
+def _check_nonperiodic(atoms: Atoms, index: int, model) -> None:
+    message = getattr(model, "nonperiodic_error", None)
+    if message and not atoms.pbc.any():
+        raise ValueError(f"Structure {index}: {message}")
+
+
+def _check_inputs(atoms_list: list[Atoms], model) -> None:
+    """Every refusal of :func:`to_batch_state`, before any group is computed.
+
+    The helpers compute one pbc group after another, so without this a bad
+    structure in a later group would surface only after the earlier groups
+    had used the GPU, and their results would be lost with the exception.
+    """
+    needs_state = bool(getattr(model, "requires_charge_spin", False))
+    for index, item in enumerate(atoms_list):
+        _fixed_indices(item, index)
+        _check_nonperiodic(item, index, model)
+        if needs_state:
+            try:
+                _extract_molecular_state(item)
+            except ValueError as exc:
+                raise ValueError(f"Structure {index}: {exc}") from exc
+
+
 def _group_by_pbc(atoms_list: list[Atoms]) -> list[list[int]]:
     groups: dict[tuple[bool, ...], list[int]] = {}
     for index, atoms in enumerate(atoms_list):
@@ -208,6 +232,7 @@ def to_batch_state(atoms: Atoms | Sequence[Atoms], model):
     offset = 0
     for index, item in enumerate(atoms_list):
         fixed.extend(offset + i for i in _fixed_indices(item, index))
+        _check_nonperiodic(item, index, model)
         copy = item.copy()
         copy.set_constraint()
         copy.calc = None
@@ -263,9 +288,14 @@ def _finish(
     if momenta is not None:
         out.set_momenta(momenta, apply_constraint=False)
     results: dict[str, Any] = {"energy": energy, "free_energy": energy}
-    if forces is not None and np.isfinite(forces).all():
+    # NaN values are kept, not dropped (invariant 15): a missing property
+    # reads as "not computed", a NaN as what it is, a failed evaluation.
+    if forces is not None:
         results["forces"] = forces
-    if stress is not None and out.pbc.any() and np.isfinite(stress).all():
+    # Stress needs a volume. Without a periodic axis or with a degenerate
+    # cell (a slab whose vacuum axis has length zero) there is none, and the
+    # model's number is an artefact of the normalisation, not a stress.
+    if stress is not None and out.pbc.any() and abs(out.cell.volume) > 1e-8:
         results["stress"] = full_3x3_to_voigt_6_stress(stress)
     out.calc = SinglePointCalculator(out, **results)
     return out
@@ -301,6 +331,7 @@ def batch_singlepoint(
     """
     torch, ts = _torch_sim()
     atoms_list = _as_list(atoms)
+    _check_inputs(atoms_list, model)
     out: list[Atoms | None] = [None] * len(atoms_list)
     for group in _group_by_pbc(atoms_list):
         members = [atoms_list[i] for i in group]
@@ -411,6 +442,7 @@ def batch_relax(
     """
     torch, ts = _torch_sim()
     atoms_list = _as_list(atoms)
+    _check_inputs(atoms_list, model)
     if relax_cell and not all(item.pbc.all() for item in atoms_list):
         raise ValueError("relax_cell=True needs fully periodic structures (pbc on all three axes).")
     method = ts.Optimizer(optimizer)
@@ -504,6 +536,7 @@ def batch_md(
     """
     torch, ts = _torch_sim()
     atoms_list = _as_list(atoms)
+    _check_inputs(atoms_list, model)
     groups = _group_by_pbc(atoms_list)
     if trajectory_reporter is not None and len(groups) > 1:
         raise ValueError(

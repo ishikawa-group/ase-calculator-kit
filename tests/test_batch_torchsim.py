@@ -247,6 +247,71 @@ def test_placeholder_box_for_models_that_need_a_cell():
     assert result.get_potential_energy() == pytest.approx(plain.get_potential_energy())
 
 
+def _count_calls(model) -> list:
+    calls: list = []
+    original = model.base.forward
+
+    def counted(state, **kwargs):
+        calls.append(state.n_systems)
+        return original(state, **kwargs)
+
+    model.base.forward = counted
+    return calls
+
+
+def test_refused_structures_fail_before_any_group_is_computed():
+    """The bulk group comes first; a refusal in the molecule group must not wait for it."""
+    model = _lj_model()
+    model.nonperiodic_error = "no molecules here"
+    calls = _count_calls(model)
+    inputs = [_bulk(), _cluster()]
+
+    with pytest.raises(ValueError, match="Structure 1: no molecules here"):
+        batch_singlepoint(inputs, model, autobatcher=False)
+    with pytest.raises(ValueError, match="Structure 1: no molecules here"):
+        batch_relax(inputs, model, autobatcher=False)
+    with pytest.raises(ValueError, match="Structure 1: no molecules here"):
+        batch_md(inputs, model, temperature_K=300, steps=2, autobatcher=False)
+    assert calls == []
+
+    with pytest.raises(ValueError, match="no molecules here"):
+        to_batch_state([_cluster()], model)
+    with pytest.raises(ValueError, match="no molecules here"):
+        model(to_batch_state([_cluster()], _lj_model()))  # direct torch-sim use
+
+    (result,) = batch_singlepoint([_bulk()], model, autobatcher=False)
+    assert np.isfinite(result.get_potential_energy())
+
+
+def test_bad_charge_in_a_later_group_fails_before_computing():
+    model = _lj_model(requires_charge_spin=True)
+    calls = _count_calls(model)
+    bulk_ok = _bulk()
+    bulk_ok.info.update(charge=0, spin=1)
+    cluster = _cluster()
+    cluster.info.update(charge=0, spin=2)  # Ar4 has an even electron count
+
+    with pytest.raises(ValueError, match="Structure 1"):
+        batch_singlepoint([bulk_ok, cluster], model, autobatcher=False)
+    assert calls == []
+
+
+def test_non_finite_forces_are_kept_not_dropped():
+    model = _lj_model()
+    original = model.base.forward
+
+    def nan_forces(state, **kwargs):
+        out = dict(original(state, **kwargs))
+        out["forces"] = torch.full_like(out["forces"], float("nan"))
+        return out
+
+    model.base.forward = nan_forces
+    (result,) = batch_singlepoint([_bulk()], model, autobatcher=False)
+
+    assert np.isnan(result.get_forces()).all()
+    assert np.isfinite(result.get_potential_energy())
+
+
 def test_gpu_memory_is_measured_once_per_pbc_and_size_range(monkeypatch):
     """torch-sim's OOM probe takes tens of seconds; repeat calls must reuse it."""
     import torch_sim.autobatching as autobatching

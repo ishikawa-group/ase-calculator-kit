@@ -17,6 +17,11 @@ batch) with the same arguments and asserts, per structure:
 ``--benchmark`` times ASE loops against the batch helpers on many slabs. Every
 claimed check has an assertion; the JSON summary is written even on failure,
 and a failure exits 1.
+
+Run ``--backends nequip`` in a process of its own: loading a NequIP model sets
+torch's default dtype to float64 for the rest of the process (nequip 0.18,
+ASE and batch path alike), after which SevenNet's ASE calculator and UMA's
+Nitro path raise dtype errors. Each record notes the default dtype it ran with.
 """
 
 from __future__ import annotations
@@ -88,6 +93,11 @@ def materials() -> list[Atoms]:
     return [cu, slab, nacl, si, water]
 
 
+def periodic_materials() -> list[Atoms]:
+    """``materials()`` without the gas molecule, for models that refuse one in batch."""
+    return [atoms for atoms in materials() if atoms.pbc.any()]
+
+
 def molecules() -> list[Atoms]:
     out = []
     for name, charge, spin in [
@@ -119,8 +129,8 @@ CONFIGS = {
         ("esen-sm-conserving-all-omol", {}, molecules, {}),
     ],
     "mattersim": [
-        ("MatterSim 1M + D3", {"model": "1M", "dispersion": True}, materials, {}),
-        ("MatterSim 5M", {"model": "5M"}, materials, {}),
+        ("MatterSim 1M + D3", {"model": "1M", "dispersion": True}, periodic_materials, {}),
+        ("MatterSim 5M", {"model": "5M"}, periodic_materials, {}),
     ],
     "nequip": [
         ("NequIP OAM-L + D3", {"model": "L", "dispersion": True}, materials, {}),
@@ -217,6 +227,20 @@ def check_config(backend: str, label: str, kwargs: dict, structures, ase_extra: 
                 worst["stress"] = max(worst["stress"], ds)
                 check(name, ds < STRESS_TOL_EV_PER_A3, dS=ds)
     record["worst"] = worst
+
+    if getattr(model, "nonperiodic_error", None):
+        water = molecule("H2O")
+        water.rattle(0.02, seed=5)
+        try:
+            batch_singlepoint([water], model)
+            refused = False
+        except ValueError as exc:
+            refused = "no periodic axis" in str(exc)
+        ase_water = water.copy()
+        ase_water.calc = calc
+        ase_energy = float(ase_water.get_potential_energy())
+        check("molecule refused by batch, computed by ASE", refused and np.isfinite(ase_energy),
+              ase_energy=ase_energy)
 
     start = time.perf_counter()
     relaxed = batch_relax(atoms_list, model, fmax=FMAX, max_steps=500)
@@ -361,6 +385,9 @@ def main() -> int:
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
+    backends = [b for b in args.backends.split(",") if b]
+    if "nequip" in backends and (len(backends) > 1 or args.flash or args.benchmark):
+        parser.error("run --backends nequip in a process of its own (it sets torch's default dtype to float64)")
 
     import torch
 
@@ -374,7 +401,9 @@ def main() -> int:
 
     def run(step, *a):
         try:
+            dtype_before = str(torch.get_default_dtype())
             record = step(*a)
+            record["default_dtype"] = {"before": dtype_before, "after": str(torch.get_default_dtype())}
             summary["records"].append(record)
             status = "ok" if not record["failures"] else f"FAILED {record['failures']}"
             print(f"[{record['backend']}] {record['label']}: {status}", flush=True)
@@ -384,7 +413,7 @@ def main() -> int:
         finally:
             (args.output / f"summary_{args.tag}.json").write_text(json.dumps(summary, indent=2, default=str))
 
-    for backend in [b for b in args.backends.split(",") if b]:
+    for backend in backends:
         for label, kwargs, structures, ase_extra in CONFIGS[backend]:
             run(check_config, backend, label, kwargs, structures, ase_extra, device)
     if args.flash:

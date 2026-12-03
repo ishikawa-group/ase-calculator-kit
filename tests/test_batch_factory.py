@@ -230,6 +230,37 @@ def test_orb_batch_refuses_d3_before_loading(recorder):
         get_batch_calculator("orb", device="cpu", dispersion=True)
 
 
+def test_mattersim_batch_refuses_structures_without_a_periodic_axis(monkeypatch, recorder):
+    """mattersim 1.2.5's torch-sim wrapper returned NaN for a rattled H2O."""
+
+    class FakePotential:
+        @classmethod
+        def from_checkpoint(cls, **kwargs):
+            return cls()
+
+    class FakeWrapper:
+        def __init__(self, potential, **kwargs):
+            self.potential = potential
+
+    potential = types.ModuleType("mattersim.forcefield.potential")
+    potential.Potential = FakePotential
+    torchsim = types.ModuleType("mattersim.torchsim")
+    torchsim.TorchSimWrapper = FakeWrapper
+    for name, module in {
+        "mattersim": types.ModuleType("mattersim"),
+        "mattersim.forcefield": types.ModuleType("mattersim.forcefield"),
+        "mattersim.forcefield.potential": potential,
+        "mattersim.torchsim": torchsim,
+    }.items():
+        monkeypatch.setitem(sys.modules, name, module)
+
+    result = get_batch_calculator("mattersim", device="cpu")
+
+    assert isinstance(result["base"], FakeWrapper)
+    assert "no periodic axis" in result["nonperiodic_error"]
+    assert "get_calculator('mattersim')" in result["nonperiodic_error"]
+
+
 # --- enable_flash="auto" on the ASE path (default since 0.7.0) ---------------
 
 

@@ -213,6 +213,7 @@ class KitBatchModel(ModelInterface):
         requires_charge_spin: bool = False,
         extras: dict[str, str] | None = None,
         molecule_cell_padding: float | None = None,
+        nonperiodic_error: str | None = None,
     ) -> None:
         super().__init__()
         self.base = base
@@ -226,6 +227,10 @@ class KitBatchModel(ModelInterface):
         #: molecule (Angstrom), without moving atoms. Only for upstream models
         #: that need a finite cell even when nothing is periodic.
         self.molecule_cell_padding = molecule_cell_padding
+        #: When set, a structure with no periodic axis is refused with this
+        #: message, by to_batch_state and here: for an upstream torch-sim
+        #: interface measured to compute such structures wrongly.
+        self.nonperiodic_error = nonperiodic_error
         self._device = base.device
         self._dtype = base.dtype
         self._memory_scales_with = getattr(base, "memory_scales_with", "n_atoms_x_density")
@@ -247,6 +252,8 @@ class KitBatchModel(ModelInterface):
         self.base.compute_stress = value
 
     def forward(self, state, **kwargs: Any) -> dict[str, torch.Tensor]:
+        if self.nonperiodic_error and not bool(torch.as_tensor(state.pbc).any()):
+            raise ValueError(self.nonperiodic_error)
         if self.requires_charge_spin:
             _check_electronic_state(state)
         if state.device != self._device:
@@ -275,6 +282,7 @@ def wrap_batch_model(
     requires_charge_spin: bool = False,
     extras: dict[str, str] | None = None,
     molecule_cell_padding: float | None = None,
+    nonperiodic_error: str | None = None,
 ) -> KitBatchModel:
     """Combine an upstream torch-sim model with the kit's D3 and state checks."""
     d3 = None
@@ -304,4 +312,5 @@ def wrap_batch_model(
         requires_charge_spin=requires_charge_spin,
         extras=extras,
         molecule_cell_padding=molecule_cell_padding,
+        nonperiodic_error=nonperiodic_error,
     )
