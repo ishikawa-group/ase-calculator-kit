@@ -445,6 +445,20 @@ def test_a_plan_is_reused_when_the_fastest_size_was_not_the_last(monkeypatch):
     assert gpu.calls  # larger than anything measured: measured again
 
 
+@pytest.mark.parametrize(("bytes_per", "expected"), [(1.0, [5]), (150.0, [4, 1])])
+def test_a_slightly_larger_input_stays_whole_only_under_the_cap(monkeypatch, bytes_per, expected):
+    """4 copies held the whole first input; 5 fit in one batch only if 5/4 of its memory does."""
+    _FakeGPU(monkeypatch, bytes_per=bytes_per, free=1000.0)  # cap: 700 bytes
+    model = _lj_model()
+    batch_singlepoint(_copies(_bulk(), 4), model, autobatcher=True)
+    (plan,) = model._kit_batch_plans.values()
+    assert plan["stop"] == "input" and plan["used_at_covered"] == 4 * bytes_per
+
+    calls = _count_calls(model)
+    batch_singlepoint(_copies(_bulk(), 5), model, autobatcher=True)
+    assert calls == expected
+
+
 def test_the_measurement_ends_at_the_input_size(monkeypatch):
     gpu = _FakeGPU(monkeypatch)
     batch_singlepoint(_copies(_bulk(), 5), _lj_model(), autobatcher=True)

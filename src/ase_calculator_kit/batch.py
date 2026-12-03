@@ -242,7 +242,9 @@ def _plan_batch(model, members: list[Atoms], metrics: np.ndarray, fraction: floa
     The result is cached on the model per pbc and fraction, and reused for
     inputs whose largest structure is within 25 % of the measured one, when
     the measurement was complete or the new input is within 25 % of the
-    largest batch it ran.
+    largest batch it ran. Such an input is kept in one batch only if the
+    memory measured for that batch, scaled to the input, stays under the
+    cap; otherwise it is split at the measured size.
     """
     torch, _ = _torch_sim()
     rep_index = int(np.argmax(metrics))
@@ -263,16 +265,21 @@ def _plan_batch(model, members: list[Atoms], metrics: np.ndarray, fraction: floa
             # The metric tracks memory, so the measured total carries over;
             # one structure always fits, as it did in the measurement. When
             # the whole input in one batch was the fastest size measured, a
-            # slightly larger input (relaxed slabs are denser) stays whole.
+            # slightly larger input (relaxed slabs are denser) stays whole if
+            # the measured memory, scaled up to it, is still under the cap.
             limit = known["limit"]
-            if not known["complete"] and limit >= known["covered"]:
+            if (
+                not known["complete"]
+                and limit >= known["covered"]
+                and known["used_at_covered"] * total / known["covered"] <= known["budget"]
+            ):
                 limit = max(limit, total * (1 + 1e-4))
             return max(limit, rep_metric * (1 + 1e-4))
 
     rep = members[rep_index]
     budget = fraction * _free_memory(model.device)
-    measured: list[tuple[int, float]] = []  # (copies, seconds per structure)
-    complete = False
+    measured: list[tuple[int, float, float]] = []  # (copies, seconds per structure, bytes)
+    stop = "input"
     copies = 1
     try:
         while True:
@@ -282,21 +289,21 @@ def _plan_batch(model, members: list[Atoms], metrics: np.ndarray, fraction: floa
             except (RuntimeError, MemoryError) as exc:
                 if not _is_oom(exc):
                     raise
-                complete = True
+                stop = "out of memory"
                 break
             finally:
                 del state
             if used > budget:
-                complete = True
+                stop = "over the memory cap"
                 break
-            measured.append((copies, seconds / copies))
+            measured.append((copies, seconds / copies, used))
             if copies * rep_metric >= total:
                 break  # this batch already holds the whole input
             if len(measured) >= 2 and measured[-1][1] > _GAIN * measured[-2][1]:
-                complete = True
+                stop = "no faster"
                 break
             if 2 * used > budget:
-                complete = True
+                stop = "next size over the memory cap"
                 break
             # Double, but end exactly at the input's size rather than past it.
             copies = min(2 * copies, max(copies + 1, math.ceil(total / rep_metric - 1e-9)))
@@ -305,16 +312,19 @@ def _plan_batch(model, members: list[Atoms], metrics: np.ndarray, fraction: floa
             torch.cuda.synchronize(model.device)
             torch.cuda.empty_cache()
     if measured:
-        fastest = min(per for _, per in measured)
-        best = min(n for n, per in measured if per <= _TIE * fastest)
+        fastest = min(per for _, per, _ in measured)
+        best = min(n for n, per, _ in measured if per <= _TIE * fastest)
     else:  # not even one copy fitted the budget: one structure at a time
         best = 1
     # torch-sim recomputes the metric in the model's dtype; the margin keeps a
     # float32 rounding of the largest structure from exceeding the limit.
     limit = best * rep_metric * (1 + 1e-4)
-    covered = max((n for n, _ in measured), default=1) * rep_metric
-    cache[key] = {"limit": limit, "rep_metric": rep_metric, "complete": complete,
-                  "covered": covered, "measured": measured}
+    largest, _, used_at_largest = measured[-1] if measured else (1, 0.0, 0.0)
+    cache[key] = {
+        "limit": limit, "rep_metric": rep_metric, "complete": stop != "input",
+        "stop": stop, "budget": budget, "covered": largest * rep_metric,
+        "used_at_covered": used_at_largest, "measured": measured,
+    }
     return limit
 
 

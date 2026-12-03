@@ -28,6 +28,11 @@ structures are the benchmark slabs of ``tsubame_validation_070_batch.py``
     differences in energy, forces and stress next to an upstream rerun (GPU
     scatter-adds are not deterministic), and, as an experiment only, the
     split without activation checkpointing.
+``mole_exact``
+    The same comparison on the CPU (deterministic, unlike GPU scatter-adds)
+    for 8 slabs, with UMA's default checkpoint blocks and with 4096-edge
+    blocks, so that the split's block-offset path runs as well. Each case
+    also reruns upstream to show the baseline is exact.
 ``planner``
     SevenNet + D3 and UMA: the first ``batch_singlepoint`` on 256 slabs (which
     chooses the batch size), a repeat, one batch without the planner, and
@@ -62,7 +67,7 @@ from ase_calculator_kit import (  # noqa: E402
     to_batch_state,
 )
 
-PARTS = ("throughput", "uma_presets", "overhead", "uma_profiler", "mole", "planner")
+PARTS = ("throughput", "uma_presets", "overhead", "uma_profiler", "mole", "mole_exact", "planner")
 THROUGHPUT_SIZES = (1, 2, 4, 8, 16, 32, 64, 128, 256)
 MOLE_SIZES = (1, 8, 16, 32, 64, 128, 256)
 SEVENNET_D3 = {"model": "7net-omni", "modal": "matpes_pbe", "dispersion": True}
@@ -381,6 +386,67 @@ def mole(slabs) -> dict:
     return record
 
 
+def mole_exact(slabs) -> dict:
+    from fairchem.core.models.uma.nn.mole import MOLE
+
+    from ase_calculator_kit.backends.mlip import _fairchem_mole
+
+    torch.use_deterministic_algorithms(True, warn_only=True)
+    model = get_batch_calculator("uma", task="omat", device="cpu")
+    root = model.base.predictor.model
+    layers = [m for m in root.modules() if getattr(m, "_kit_split_mole", False)]
+    chunked = [m for m in root.modules() if hasattr(m, "activation_checkpoint_chunk_size")]
+    default = [m.activation_checkpoint_chunk_size for m in chunked]
+    state = to_batch_state(slabs[:8], model)
+    record: dict = {"n_slabs": 8, "n_atoms": int(state.n_atoms), "split_layers": len(layers), "cases": {}}
+    counts = {"split": 0, "fallback": 0}
+    original_overlaps = _fairchem_mole._overlaps
+    original_forward = MOLE.forward
+
+    def counted_overlaps(*a):
+        counts["split"] += 1
+        return original_overlaps(*a)
+
+    def counted_forward(self, x):
+        counts["fallback"] += 1
+        return original_forward(self, x)
+
+    try:
+        for label, chunk in (("default blocks", None), ("4096-edge blocks", 4096)):
+            for m, c in zip(chunked, default):
+                m.activation_checkpoint_chunk_size = c if chunk is None else chunk
+            entry: dict = {}
+            for layer in layers:
+                layer.forward = types.MethodType(_fairchem_mole._split_forward, layer)
+            _fairchem_mole._overlaps = counted_overlaps
+            MOLE.forward = counted_forward
+            counts.update(split=0, fallback=0)
+            try:
+                got = _outputs(model, state)
+            finally:
+                _fairchem_mole._overlaps = original_overlaps
+                MOLE.forward = original_forward
+            entry["calls_split"], entry["calls_fallback"] = counts["split"], counts["fallback"]
+            for layer in layers:
+                vars(layer).pop("forward", None)
+            want = _outputs(model, state)
+            again = _outputs(model, state)
+            for key in got:
+                entry[f"max_abs_d_{key}"] = float(np.abs(got[key] - want[key]).max())
+                entry[f"upstream_rerun_max_abs_d_{key}"] = float(np.abs(again[key] - want[key]).max())
+            record["cases"][label] = entry
+            print("mole_exact", label, entry, flush=True)
+    finally:
+        for m, c in zip(chunked, default):
+            m.activation_checkpoint_chunk_size = c
+        for layer in layers:
+            layer.forward = types.MethodType(_fairchem_mole._split_forward, layer)
+        torch.use_deterministic_algorithms(False)
+    model = state = None
+    _free()
+    return record
+
+
 def planner(slabs) -> list[dict]:
     records = []
     for backend, kwargs in (("sevennet", SEVENNET_D3), ("uma", {"task": "omat"})):
@@ -450,6 +516,7 @@ def main() -> int:
         "overhead": lambda: overhead(slabs),
         "uma_profiler": lambda: uma_profiler(slabs),
         "mole": lambda: mole(slabs),
+        "mole_exact": lambda: mole_exact(slabs),
         "planner": lambda: planner(slabs),
     }
     for part in parts:
