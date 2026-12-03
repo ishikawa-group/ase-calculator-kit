@@ -15,8 +15,9 @@ automatically (release preparation: 2026-12-03).
   backends raise the new `BatchNotSupportedError` with the reason.
 - **`batch_singlepoint`, `batch_relax`, `batch_md` and `to_batch_state`** take and
   return ASE `Atoms`: copies in input order with a `SinglePointCalculator`
-  (energy, forces, stress for periodic structures) and `info`, tags, masses and
-  constraints kept. They carry `FixAtoms` into torch-sim and refuse any other ASE
+  (energy, forces, stress for periodic structures; NaN kept as NaN) and `info`,
+  tags, masses and constraints kept. Every structure is checked before the first
+  group is computed. They carry `FixAtoms` into torch-sim and refuse any other ASE
   constraint, read and validate `atoms.info` charge/multiplicity for molecular
   models, converge relaxations on `fmax` (`info["converged"]` per structure;
   `optimizer="fire"` by default, or `"lbfgs"`/`"bfgs"`/`"gradient_descent"`, with
@@ -26,10 +27,19 @@ automatically (release preparation: 2026-12-03).
   drops FixAtoms and `atoms.info` and converges on energy (torch-sim 0.6.2).
 - The returned model refuses a molecular state without charge and spin; fairchem's
   and MACE's torch-sim interfaces would otherwise compute a neutral system.
-- The helpers measure the GPU memory limit once per model and `pbc` and reuse it
-  for inputs within 25 % of the measured size range; `ts.optimize` alone probes two or three times per call, tens of
-  seconds each. The probe also treats Warp's "Failed to allocate" as running out
-  of memory, which torch-sim 0.6.0 (the version `[orb,batch]` gets) does not.
+- The helpers measure the GPU memory limit once per model and `pbc`, up to four
+  times the input's atoms instead of torch-sim's 500 000 (five UMA structures:
+  1083 s before, seconds after, on an H100 MIG slice), and reuse it for inputs
+  within 25 % of the measured size range that fit what was measured;
+  `ts.optimize` alone probes two or three times per call. The probe also treats
+  Warp's "Failed to allocate" as running out of memory, which torch-sim 0.6.0
+  (the version `[orb,batch]` gets) does not.
+- MatterSim's batch model refuses structures with no periodic axis: mattersim
+  1.2.5's torch-sim wrapper returned a NaN energy for a rattled water molecule.
+  Use `get_calculator("mattersim")` for gas-phase molecules.
+- Documented: loading a NequIP model sets torch's default dtype to float64 for
+  the rest of the process (ASE and batch), which breaks a SevenNet ASE
+  calculator or UMA Nitro created afterwards.
 - **Batch `dispersion=True` is the ASE path's D3**: torch-dftd's `DFTD3Module`
   with the same parameters (float32, 14 Å, polynomial smoothing, BJ/zero) on the
   whole batch, with torch-sim's GPU neighbour list. It matches

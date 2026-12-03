@@ -8,7 +8,10 @@ build the same model as a [torch-sim](https://github.com/TorchSim/torch-sim)
 model that evaluates a whole batch per call.
 
 Batch mode does not help **one large system** (a single 2000-atom MD cell
-already fills the GPU); keep `get_calculator` there.
+already fills the GPU); keep `get_calculator` there. How much it helps depends
+on the model: for 256 single points and 64 relaxations of 37-atom slabs on an
+H100 MIG slice, SevenNet ran 5–6× faster and UMA 1.3–1.5× faster than one ASE
+call per structure ([Validation records](validation-records.md#throughput)).
 
 ## Install
 
@@ -61,15 +64,24 @@ fine-tunes, MACE heads, and the D3 policy table. Every helper:
 
 - accepts one `Atoms` or a list of any sizes and compositions;
 - returns **copies in input order**, each with a `SinglePointCalculator`
-  holding energy, forces and — when the structure has a periodic axis —
-  stress, with `info`, tags, masses and constraints preserved;
+  holding energy, forces and — when the structure has a periodic axis and a
+  cell volume — stress, with `info`, tags, masses and constraints preserved. A
+  NaN from the model stays a NaN; nothing is dropped;
+- checks every structure (constraints, charge/spin, structures the model
+  refuses) before computing anything;
 - sizes batches to GPU memory on CUDA (`autobatcher="auto"`), and puts all
   structures in one batch on the CPU;
-- measures the GPU memory limit once (torch-sim runs the model on ever larger
-  copies until it runs out of memory, which takes tens of seconds) and keeps it
-  on the model, so later calls with the same `pbc` on structures within 25 % of
-  the measured size range (relaxed outputs, the next batch of candidates) skip
-  the measurement;
+- measures the GPU memory limit once per `pbc` and keeps it on the model.
+  torch-sim measures by running the model on ever larger copies of the
+  structures until the GPU runs out of memory or 500 000 atoms are reached,
+  which took 18 minutes for UMA on an H100 MIG slice; the kit stops at four
+  times the atoms of the input (at least 1000), which took seconds. Later
+  calls with structures within 25 % of the measured size range (relaxed
+  outputs, the next batch of candidates) reuse the limit, and measure again
+  only when they hold more atoms than the measurement covered. For a large
+  model the measurement still dominates a first call (UMA, 256 slabs: 187 s,
+  against 9.5 s for the repeat); pass `autobatcher=False` when the whole input
+  surely fits in GPU memory;
 - splits inputs by `pbc` (torch-sim batches only equal `pbc`), so gas
   molecules and slabs can be passed together.
 
@@ -132,7 +144,7 @@ only positions, cell and numbers; the `batch_*` helpers keep everything.
 | `sevennet` | ✅ | sevenn's `SevenNetModel`; FlashTP auto on CUDA |
 | `uma`, `fairchem` | ✅ | fairchem's `FairChemModel`, always the FP32 `"batch"` preset (Nitro assumes one fixed system); `inference_settings=` is refused |
 | `esen` | ✅ | OMol25 checkpoints; charge and spin required |
-| `mattersim` | ✅ | MatterSim's `TorchSimWrapper` |
+| `mattersim` | ✅ | MatterSim's `TorchSimWrapper`; structures with no periodic axis are refused (below) |
 | `nequip` | ✅ | `NequIPTorchSimCalc` from the same pinned OAM package |
 | `mace` | ✅ | mace-torch's `MaceTorchSimModel`, in the MACE environment; `accelerator` is `"none"` (default), `"cueq"` or `"oeq"` |
 | `orb` | ✅ | OrbMol-v2, Python 3.12; installs with torch-sim **0.6.0** (see below) |
@@ -148,8 +160,23 @@ plain `ts.optimize(..., autobatcher=True)` can stop on Warp's
 messages; with torch-sim directly, pass
 `ts.InFlightAutoBatcher(model=model, oom_error_message=["CUDA out of memory", "Failed to allocate"])`.
 
+MatterSim's batch model refuses gas-phase molecules (`pbc=False`).
+mattersim 1.2.5's torch-sim wrapper builds their placeholder box itself, and
+for a rattled `molecule("H2O")` it returned a NaN energy where the ASE path
+returns a number. Compute such molecules with `get_calculator("mattersim")`;
+slabs and bulk are unaffected.
+
 `device="mps"` is refused in batch mode until a batch run on Apple Silicon has
 been measured (see [Devices](devices.md)).
+
+### NequIP and other models in one process
+
+Loading a NequIP model, in batch or ASE mode, sets torch's default dtype to
+float64 for the rest of the Python process (nequip 0.18). Models built after
+it can then fail: SevenNet's ASE calculator and UMA's Nitro path raised
+`both inputs should have same dtype`. SevenNet's batch model was unaffected.
+When comparing models in one script, build the NequIP model last or run it in
+its own process.
 
 ## Dispersion
 

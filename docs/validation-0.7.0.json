@@ -1,0 +1,2916 @@
+{
+ "release": "0.7.0",
+ "commit": "9671afd",
+ "script": "tests/tsubame_validation_070_batch.py",
+ "date": "2026-12-04",
+ "hardware": "TSUBAME4 gpu_h, NVIDIA H100 MIG 3g.47gb",
+ "jobs": {
+  "par": "--backends sevennet,uma,esen,mattersim --flash",
+  "bench": "--benchmark sevennet,uma (256 single points, 64 relaxations)",
+  "neq": "--backends nequip (own process: nequip sets the default dtype to float64)",
+  "orb": "--backends orb (torch-sim 0.6.0)",
+  "mace": "--backends mace (MACE environment)"
+ },
+ "runs": {
+  "par": {
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "versions": {
+    "ase-calculator-kit": "0.6.5.dev1",
+    "torch": "2.13.0",
+    "torch-sim-atomistic": "0.6.2",
+    "nvalchemi-toolkit-ops": "0.5.0",
+    "sevenn": "0.13.0",
+    "fairchem-core": "2.24.0",
+    "mattersim": "1.2.5",
+    "nequip": "0.18.0",
+    "torch-dftd": "0.5.3",
+    "ase": "3.28.0",
+    "flashtp-e3nn": "0.1.0",
+    "git_commit": "9671afd"
+   },
+   "records": [
+    {
+     "backend": "sevennet",
+     "label": "7net-omni matpes_pbe + D3",
+     "kwargs": {
+      "model": "7net-omni",
+      "modal": "matpes_pbe",
+      "dispersion": true
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 1.453722608957264e-07
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 2.682209014892578e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 1.862645149230957e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 9.656833563772474e-06
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.0018310546875
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 8.046627044677734e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 9.702187631077663e-08
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 1.3113021850585938e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 1.1175870895385742e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 3.11629293925364e-07
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 4.798173904418945e-06
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 4.470348358154297e-08
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 5.857816809395899e-08
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 3.0994415283203125e-06
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04700624197721481
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04264217987656593
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04164299741387367
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0445081889629364
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03767772391438484
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -137.1781463623047
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 232.86004711788058
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -137.3546600341797
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 201.5888054021158
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -137.29547119140625
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 198.87664836527338
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -137.5094451904297
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 198.38345886756073
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 15.17890616087243,
+     "settings": {
+      "backend": "sevennet",
+      "model": "7net-omni",
+      "modal": "matpes_pbe",
+      "enable_flash": true,
+      "enable_cueq": false,
+      "dispersion": {
+       "xc": "pbe",
+       "damping": "bj",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "ase_load_s": 4.045102416072041,
+     "batch_singlepoint_s": 5.079819426173344,
+     "worst": {
+      "energy": 9.656833563772474e-06,
+      "forces": 0.0018310546875,
+      "stress": 8.046627044677734e-07
+     },
+     "batch_relax_s": 15.22337698098272,
+     "batch_md_s": 2.433482698863372,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "sevennet",
+     "label": "7net-omni mpa",
+     "kwargs": {
+      "model": "7net-omni",
+      "modal": "mpa"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 4.76837158203125e-07
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 2.473592758178711e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 7.078051567077637e-08
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 1.0074713291266025e-05
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.0015869140625
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 7.152557373046875e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 2.384185791015625e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 9.853392839431763e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 1.5832483768463135e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 4.500150680541992e-06
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 3.585591912269592e-08
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 3.1888484954833984e-06
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04166758060455322
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04727611690759659
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04025933891534805
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04309553653001785
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.039986856281757355
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -129.86094665527344
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 232.64636066365316
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -130.0286102294922
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 198.97037880314423
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -129.96969604492188
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 197.15802054068553
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -130.18545532226562
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 196.4888305187687
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 2.753856541821733,
+     "settings": {
+      "backend": "sevennet",
+      "model": "7net-omni",
+      "modal": "mpa",
+      "enable_flash": true,
+      "enable_cueq": false,
+      "device": "cuda"
+     },
+     "ase_load_s": 2.3583836290054023,
+     "batch_singlepoint_s": 4.290889034047723,
+     "worst": {
+      "energy": 1.0074713291266025e-05,
+      "forces": 0.0015869140625,
+      "stress": 7.152557373046875e-07
+     },
+     "batch_relax_s": 11.277694047195837,
+     "batch_md_s": 1.895357188070193,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "sevennet",
+     "label": "7net-omat",
+     "kwargs": {
+      "model": "7net-omat"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 2.384185791015625e-07
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 3.0100345611572266e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 7.636845111846924e-08
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 1.0270338792067308e-05
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.001953125
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 8.642673492431641e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 1.0617077350616455e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 1.4901161193847656e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 9.5367431640625e-07
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 4.2244791984558105e-06
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 3.725290298461914e-08
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 3.178914388020833e-07
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 2.682209014892578e-06
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.041551269590854645
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.044851843267679214
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0417441688477993
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.049134209752082825
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03769724816083908
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -118.7200927734375
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 232.77687242074555
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -118.89088439941406
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 199.83988747404769
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -118.83161926269531
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 197.58374619733172
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -119.0457534790039
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 196.76042665744254
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 1.8190121701918542,
+     "settings": {
+      "backend": "sevennet",
+      "model": "7net-omat",
+      "modal": null,
+      "enable_flash": true,
+      "enable_cueq": false,
+      "device": "cuda"
+     },
+     "ase_load_s": 2.115460589993745,
+     "batch_singlepoint_s": 2.805254721082747,
+     "worst": {
+      "energy": 1.0270338792067308e-05,
+      "forces": 0.001953125,
+      "stress": 8.642673492431641e-07
+     },
+     "batch_relax_s": 8.292439291020855,
+     "batch_md_s": 1.4791889670304954,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "uma",
+     "label": "uma-s-1p2p1 omat + D3",
+     "kwargs": {
+      "task": "omat",
+      "dispersion": true
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 8.798386552655302e-08
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 6.139278411865234e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 2.447538005254102e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 1.8957669243199678e-05
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.00299072265625
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 1.743826939333646e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 5.711572415023625e-08
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 2.250075340270996e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 1.3572373737912036e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 1.4916655999286377e-07
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 1.3515353202819824e-05
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.9773044878344803e-07
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 7.544573736121644e-08
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 2.980232238769531e-07
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04138323664665222
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04212883114814758
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.041528232395648956
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.044999439269304276
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.047800227999687195
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -137.24330139160156
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 231.92183920522967
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -137.41676330566406
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 200.00637376749893
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -137.3564453125
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 197.07306917202254
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -137.56961059570312
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 196.48304340167235
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 12.390957595082,
+     "settings": {
+      "backend": "uma",
+      "model": "uma-s-1p2p1",
+      "task": "omat",
+      "inference_settings": "batch",
+      "dispersion": {
+       "xc": "pbe",
+       "damping": "bj",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "ase_load_s": 2.5438230079598725,
+     "batch_singlepoint_s": 14.276714526116848,
+     "worst": {
+      "energy": 1.8957669243199678e-05,
+      "forces": 0.00299072265625,
+      "stress": 1.743826939333646e-06
+     },
+     "batch_relax_s": 16.1247735589277,
+     "batch_md_s": 5.528267859946936,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "uma",
+     "label": "uma-s-1p2p1 oc20 + D3(zero)",
+     "kwargs": {
+      "task": "oc20",
+      "dispersion": true,
+      "dispersion_damping": "zero"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 4.772347406145627e-08
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 6.139278411865234e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 1.514216226641829e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 1.0488543492871172e-06
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.00017547607421875
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 6.49764731602831e-08
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 1.2845258368088253e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 2.123415470123291e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 7.225013453834861e-09
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 2.153999902887449e-07
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 1.3142824172973633e-05
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.2490223781636e-07
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 9.922456160419794e-08
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 2.384185791015625e-07
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04558732360601425
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04956650733947754
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.043655287474393845
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0471632294356823
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03866402059793472
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -125.15483856201172
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 234.514594352711
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -125.3236083984375
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 200.29685050108895
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -125.26628112792969
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 196.51464563792854
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -125.47103881835938
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 195.4448218510341
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 2.5454582860693336,
+     "settings": {
+      "backend": "uma",
+      "model": "uma-s-1p2p1",
+      "task": "oc20",
+      "inference_settings": "batch",
+      "dispersion": {
+       "xc": "rpbe",
+       "damping": "zero",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "ase_load_s": 3.7703616530634463,
+     "batch_singlepoint_s": 12.63397286599502,
+     "worst": {
+      "energy": 1.0488543492871172e-06,
+      "forces": 0.00017547607421875,
+      "stress": 1.514216226641829e-07
+     },
+     "batch_relax_s": 17.98431749898009,
+     "batch_md_s": 5.844245254993439,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "uma",
+     "label": "uma-s-1p2p1 omol",
+     "kwargs": {
+      "task": "omol"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] H2O energy",
+       "ok": true,
+       "dE_per_atom": 3.2127249899834474e-05
+      },
+      {
+       "name": "singlepoint[0] H2O forces",
+       "ok": true,
+       "dF": 4.172325134277344e-07
+      },
+      {
+       "name": "singlepoint[1] HO energy",
+       "ok": true,
+       "dE_per_atom": 1.868989284048439e-05
+      },
+      {
+       "name": "singlepoint[1] HO forces",
+       "ok": true,
+       "dF": 2.980232238769531e-07
+      },
+      {
+       "name": "singlepoint[2] HO energy",
+       "ok": true,
+       "dE_per_atom": 2.5012300966409384e-05
+      },
+      {
+       "name": "singlepoint[2] HO forces",
+       "ok": true,
+       "dF": 1.601874828338623e-07
+      },
+      {
+       "name": "singlepoint[3] H4N energy",
+       "ok": true,
+       "dE_per_atom": 5.545311796595342e-06
+      },
+      {
+       "name": "singlepoint[3] H4N forces",
+       "ok": true,
+       "dF": 1.1920928955078125e-06
+      },
+      {
+       "name": "singlepoint[4] O2 energy",
+       "ok": true,
+       "dE_per_atom": 2.543806749599753e-05
+      },
+      {
+       "name": "singlepoint[4] O2 forces",
+       "ok": true,
+       "dF": 2.9802322387695312e-08
+      },
+      {
+       "name": "singlepoint[5] CH4 energy",
+       "ok": true,
+       "dE_per_atom": 6.903445046191336e-06
+      },
+      {
+       "name": "singlepoint[5] CH4 forces",
+       "ok": true,
+       "dF": 1.1920928955078125e-06
+      },
+      {
+       "name": "relax[0] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.043840158730745316
+      },
+      {
+       "name": "relax[1] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03246704861521721
+      },
+      {
+       "name": "relax[2] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.002084267558529973
+      },
+      {
+       "name": "relax[3] H4N converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] H4N ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.022114962339401245
+      },
+      {
+       "name": "relax[4] O2 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] O2 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.019860073924064636
+      },
+      {
+       "name": "relax[5] CH4 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[5] CH4 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03136381134390831
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -2079.830810546875
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 131.76327174018368
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -2062.67919921875
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 1033.363255260372
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -2061.015380859375
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 884.7894913809307
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -1546.2945556640625
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 1357.904638461335
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 2.6889866259880364,
+     "settings": {
+      "backend": "uma",
+      "model": "uma-s-1p2p1",
+      "task": "omol",
+      "inference_settings": "batch",
+      "device": "cuda"
+     },
+     "ase_load_s": 2.403425713069737,
+     "batch_singlepoint_s": 7.998034943128005,
+     "worst": {
+      "energy": 3.2127249899834474e-05,
+      "forces": 1.1920928955078125e-06,
+      "stress": 0.0
+     },
+     "batch_relax_s": 2.81739007611759,
+     "batch_md_s": 3.2860085030552,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "esen",
+     "label": "esen-sm-conserving-all-omol",
+     "kwargs": {},
+     "checks": [
+      {
+       "name": "singlepoint[0] H2O energy",
+       "ok": true,
+       "dE_per_atom": 3.720326852392949e-05
+      },
+      {
+       "name": "singlepoint[0] H2O forces",
+       "ok": true,
+       "dF": 3.7997961044311523e-07
+      },
+      {
+       "name": "singlepoint[1] HO energy",
+       "ok": true,
+       "dE_per_atom": 1.501655810898228e-05
+      },
+      {
+       "name": "singlepoint[1] HO forces",
+       "ok": true,
+       "dF": 5.415640771389008e-07
+      },
+      {
+       "name": "singlepoint[2] HO energy",
+       "ok": true,
+       "dE_per_atom": 4.232919764035614e-06
+      },
+      {
+       "name": "singlepoint[2] HO forces",
+       "ok": true,
+       "dF": 1.0728836059570312e-06
+      },
+      {
+       "name": "singlepoint[3] H4N energy",
+       "ok": true,
+       "dE_per_atom": 7.102316021700972e-06
+      },
+      {
+       "name": "singlepoint[3] H4N forces",
+       "ok": true,
+       "dF": 7.510185241699219e-06
+      },
+      {
+       "name": "singlepoint[4] O2 energy",
+       "ok": true,
+       "dE_per_atom": 2.9214146252343198e-05
+      },
+      {
+       "name": "singlepoint[4] O2 forces",
+       "ok": true,
+       "dF": 4.76837158203125e-07
+      },
+      {
+       "name": "singlepoint[5] CH4 energy",
+       "ok": true,
+       "dE_per_atom": 9.2650712304021e-06
+      },
+      {
+       "name": "singlepoint[5] CH4 forces",
+       "ok": true,
+       "dF": 1.255422830581665e-06
+      },
+      {
+       "name": "relax[0] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04375046119093895
+      },
+      {
+       "name": "relax[1] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03367692604660988
+      },
+      {
+       "name": "relax[2] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.009157106280326843
+      },
+      {
+       "name": "relax[3] H4N converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] H4N ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.024843648076057434
+      },
+      {
+       "name": "relax[4] O2 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] O2 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.023453151807188988
+      },
+      {
+       "name": "relax[5] CH4 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[5] CH4 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03147203475236893
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -2079.83056640625
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 131.5603385048281
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -2062.697998046875
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 1094.3043981729604
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -2060.991455078125
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 835.4260570206276
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -1546.8455810546875
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 1922.9721338388158
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 0.9509180209133774,
+     "settings": {
+      "backend": "esen",
+      "model": "esen-sm-conserving-all-omol",
+      "task": "omol",
+      "inference_settings": "batch",
+      "device": "cuda"
+     },
+     "ase_load_s": 0.5608101531397551,
+     "batch_singlepoint_s": 2.008102302905172,
+     "worst": {
+      "energy": 3.720326852392949e-05,
+      "forces": 7.510185241699219e-06,
+      "stress": 0.0
+     },
+     "batch_relax_s": 2.2035089768469334,
+     "batch_md_s": 2.1581494139973074,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "mattersim",
+     "label": "MatterSim 1M + D3",
+     "kwargs": {
+      "model": "1M",
+      "dispersion": true
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 4.827976226806641e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 2.2351741790771484e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 1.1737530048076924e-06
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.000385284423828125
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 7.152557373046875e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 4.76837158203125e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 2.428889274597168e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 2.167325874324888e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 1.6242265701293945e-05
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.2852251529693604e-07
+      },
+      {
+       "name": "molecule refused by batch, computed by ASE",
+       "ok": true,
+       "ase_energy": -14.081294059753418
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04908354580402374
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04421886429190636
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0493878610432148
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -148.40292358398438
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 232.27435063808602
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -148.58663940429688
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 203.2502678920665
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -148.52450561523438
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 200.3730881333869
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -148.74179077148438
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 200.09513536241437
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 1.6684403629042208,
+     "settings": {
+      "backend": "mattersim",
+      "model": "1M",
+      "load_path": null,
+      "dispersion": {
+       "xc": "pbe",
+       "damping": "bj",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "ase_load_s": 0.16495097102597356,
+     "batch_singlepoint_s": 2.8024558189790696,
+     "worst": {
+      "energy": 1.1737530048076924e-06,
+      "forces": 0.000385284423828125,
+      "stress": 7.152557373046875e-07
+     },
+     "batch_relax_s": 8.878657303052023,
+     "batch_md_s": 1.630295661976561,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "mattersim",
+     "label": "MatterSim 5M",
+     "kwargs": {
+      "model": "5M"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 5.304813385009766e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 1.3969838619232178e-08
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 2.3475060096153847e-06
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 0.00042724609375
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 1.430511474609375e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 3.859400749206543e-06
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 3.67872416973114e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 1.4185905456542969e-05
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.0943040251731873e-07
+      },
+      {
+       "name": "molecule refused by batch, computed by ASE",
+       "ok": true,
+       "ase_energy": -14.117517471313477
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04940240457653999
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 3.305430062994219e-07
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03887461498379707
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04765063524246216
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -129.92897033691406
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 233.85181485986902
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -130.08984375
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 199.0916394081198
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -130.0359344482422
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 196.87134608649097
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -130.24656677246094
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 195.8820764035044
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 0.8330683109816164,
+     "settings": {
+      "backend": "mattersim",
+      "model": "5M",
+      "load_path": "MatterSim-v1.0.0-5M.pth",
+      "device": "cuda"
+     },
+     "ase_load_s": 0.15006963512860239,
+     "batch_singlepoint_s": 1.601620826870203,
+     "worst": {
+      "energy": 2.3475060096153847e-06,
+      "forces": 0.00042724609375,
+      "stress": 1.430511474609375e-06
+     },
+     "batch_relax_s": 1.7381197018548846,
+     "batch_md_s": 1.1971723621245474,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "sevennet",
+     "label": "FlashTP auto",
+     "checks": [
+      {
+       "name": "ASE auto uses FlashTP",
+       "ok": true
+      },
+      {
+       "name": "ASE enable_flash=False does not",
+       "ok": true
+      },
+      {
+       "name": "batch auto uses FlashTP",
+       "ok": true
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [0] energy",
+       "ok": true,
+       "dE_per_atom": 2.384185791015625e-07
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [0] forces",
+       "ok": true,
+       "dF": 2.7120113372802734e-06
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [1] energy",
+       "ok": true,
+       "dE_per_atom": 9.48783678886218e-06
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [1] forces",
+       "ok": true,
+       "dF": 0.00164794921875
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [2] energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [2] forces",
+       "ok": true,
+       "dF": 1.1995434761047363e-06
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [3] energy",
+       "ok": true,
+       "dE_per_atom": 4.76837158203125e-07
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [3] forces",
+       "ok": true,
+       "dF": 4.649162292480469e-06
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [4] energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "batch FlashTP vs ASE e3nn [4] forces",
+       "ok": true,
+       "dF": 2.950429916381836e-06
+      }
+     ],
+     "failures": [],
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    }
+   ],
+   "errors": []
+  },
+  "bench": {
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "versions": {
+    "ase-calculator-kit": "0.6.5.dev1",
+    "torch": "2.13.0",
+    "torch-sim-atomistic": "0.6.2",
+    "nvalchemi-toolkit-ops": "0.5.0",
+    "sevenn": "0.13.0",
+    "fairchem-core": "2.24.0",
+    "mattersim": "1.2.5",
+    "nequip": "0.18.0",
+    "torch-dftd": "0.5.3",
+    "ase": "3.28.0",
+    "flashtp-e3nn": "0.1.0",
+    "git_commit": "9671afd"
+   },
+   "records": [
+    {
+     "backend": "sevennet",
+     "label": "benchmark {'model': '7net-omni', 'modal': 'matpes_pbe', 'dispersion': True}",
+     "checks": [
+      {
+       "name": "ASE side warm: no recompilation or fallback while timed",
+       "ok": true
+      },
+      {
+       "name": "benchmark relaxations converged",
+       "ok": true
+      }
+     ],
+     "failures": [],
+     "ase_mode_log_warmup": [],
+     "batch_singlepoint_first_call_s": 12.636047353968024,
+     "ase_singlepoint_s": 10.636421909090132,
+     "ase_mode_log_timed": [],
+     "batch_singlepoint_s": 1.9910905519500375,
+     "n_singlepoint": 256,
+     "ase_relax_s": 169.47117561195046,
+     "ase_relax_steps_mean": 69.0,
+     "batch_relax_s": 28.871888602152467,
+     "n_relax": 64,
+     "batch_relax_converged": 64,
+     "speedup_singlepoint": 5.342008126487776,
+     "speedup_singlepoint_first_call": 0.8417522988903676,
+     "speedup_relax": 5.869764113710109,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "uma",
+     "label": "benchmark {'task': 'omat', 'dispersion': True}",
+     "checks": [
+      {
+       "name": "ASE side warm: no recompilation or fallback while timed",
+       "ok": true
+      },
+      {
+       "name": "benchmark relaxations converged",
+       "ok": true
+      }
+     ],
+     "failures": [],
+     "ase_mode_log_warmup": [
+      "UMA Nitro cannot serve this request: Compositions differ from merged model.",
+      "Now running with nitro=False, execution_mode='umas_fast_gpu' (TF32).",
+      "Model is being compiled. This might take a while the first time.",
+      "The UMA fast path (merge_mole + compile) is only available for fixed composition, task, charge, and spin. This is optimized for MD applications. Falling back to a less optimized version for subsequent evaluations. Reason: 'Compositions differ from merged model'.\nUse inference_settings='batch' for heterogeneous batched evaluations.",
+      "Now running with merge_mole=False, compile=False, execution_mode='general' (TF32)."
+     ],
+     "batch_singlepoint_first_call_s": 187.47091607213952,
+     "ase_singlepoint_s": 12.766007059952244,
+     "ase_mode_log_timed": [],
+     "batch_singlepoint_s": 9.518031915882602,
+     "n_singlepoint": 256,
+     "ase_relax_s": 251.43930322187953,
+     "ase_relax_steps_mean": 81.6875,
+     "batch_relax_s": 172.09479008079506,
+     "n_relax": 64,
+     "batch_relax_converged": 64,
+     "speedup_singlepoint": 1.3412444056475366,
+     "speedup_singlepoint_first_call": 0.06809593363826011,
+     "speedup_relax": 1.4610512212707532,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    }
+   ],
+   "errors": []
+  },
+  "neq": {
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "versions": {
+    "ase-calculator-kit": "0.6.5.dev1",
+    "torch": "2.13.0",
+    "torch-sim-atomistic": "0.6.2",
+    "nvalchemi-toolkit-ops": "0.5.0",
+    "sevenn": "0.13.0",
+    "fairchem-core": "2.24.0",
+    "mattersim": "1.2.5",
+    "nequip": "0.18.0",
+    "torch-dftd": "0.5.3",
+    "ase": "3.28.0",
+    "flashtp-e3nn": "0.1.0",
+    "git_commit": "9671afd"
+   },
+   "records": [
+    {
+     "backend": "nequip",
+     "label": "NequIP OAM-L + D3",
+     "kwargs": {
+      "model": "L",
+      "dispersion": true
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 3.53042690193206e-07
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 1.6763958575749527e-06
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 2.3109502737816978e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 4.841783465554984e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 7.272994093909801e-05
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress",
+       "ok": true,
+       "dS": 3.518016372661137e-08
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 3.333245413017494e-08
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 9.262302242771941e-07
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 8.756498996384532e-09
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 5.94042006696327e-08
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 1.0000366076345912e-06
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.7366063552459732e-08
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 0.0
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04175527195343013
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 0.0
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03232127448221686
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04034018273308627
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04594441586657791
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.016740420458484475
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -148.5326492497325
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 207.14081506099183
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -148.3808455303449
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 211.06630768578458
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -148.5172838490065
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 171.12977644653975
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -148.5821472429641
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 236.85814535787188
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 22.103203075006604,
+     "settings": {
+      "backend": "nequip",
+      "model": "L",
+      "model_path": null,
+      "allow_tf32": false,
+      "dispersion": {
+       "xc": "pbe",
+       "damping": "bj",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "ase_load_s": 1.079323034035042,
+     "batch_singlepoint_s": 12.211676317965612,
+     "worst": {
+      "energy": 4.841783465554984e-07,
+      "forces": 7.272994093909801e-05,
+      "stress": 2.3109502737816978e-07
+     },
+     "batch_relax_s": 22.186120077967644,
+     "batch_md_s": 6.364668613998219,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float64"
+     }
+    }
+   ],
+   "errors": []
+  },
+  "orb": {
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "versions": {
+    "ase-calculator-kit": "0.6.5.dev1",
+    "torch": "2.15.0",
+    "torch-sim-atomistic": "0.6.0",
+    "nvalchemi-toolkit-ops": "0.3.1",
+    "orb-models": "0.7.0",
+    "ase": "3.28.0",
+    "git_commit": "9671afd"
+   },
+   "records": [
+    {
+     "backend": "orb",
+     "label": "OrbMol-v2",
+     "kwargs": {
+      "model": "orbmol-v2"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] H2O energy",
+       "ok": true,
+       "dE_per_atom": 8.114178975423177e-05
+      },
+      {
+       "name": "singlepoint[0] H2O forces",
+       "ok": true,
+       "dF": 0.00037992000579833984
+      },
+      {
+       "name": "singlepoint[1] HO energy",
+       "ok": true,
+       "dE_per_atom": 9.593367576599121e-05
+      },
+      {
+       "name": "singlepoint[1] HO forces",
+       "ok": true,
+       "dF": 7.1351183578372e-05
+      },
+      {
+       "name": "singlepoint[2] HO energy",
+       "ok": true,
+       "dE_per_atom": 6.198883056640625e-06
+      },
+      {
+       "name": "singlepoint[2] HO forces",
+       "ok": true,
+       "dF": 0.0004341602325439453
+      },
+      {
+       "name": "singlepoint[3] H4N energy",
+       "ok": true,
+       "dE_per_atom": 4.38690185546875e-05
+      },
+      {
+       "name": "singlepoint[3] H4N forces",
+       "ok": true,
+       "dF": 0.0011487007141113281
+      },
+      {
+       "name": "singlepoint[4] O2 energy",
+       "ok": true,
+       "dE_per_atom": 4.029273986816406e-05
+      },
+      {
+       "name": "singlepoint[4] O2 forces",
+       "ok": true,
+       "dF": 7.772445678710938e-05
+      },
+      {
+       "name": "singlepoint[5] CH4 energy",
+       "ok": true,
+       "dE_per_atom": 5.602836608886719e-06
+      },
+      {
+       "name": "singlepoint[5] CH4 forces",
+       "ok": true,
+       "dF": 0.0001074671745300293
+      },
+      {
+       "name": "relax[0] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04260027036070824
+      },
+      {
+       "name": "relax[1] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03126458078622818
+      },
+      {
+       "name": "relax[2] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.002535215811803937
+      },
+      {
+       "name": "relax[3] H4N converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] H4N ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.02411658503115177
+      },
+      {
+       "name": "relax[4] O2 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] O2 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.02812678925693035
+      },
+      {
+       "name": "relax[5] CH4 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[5] CH4 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0323338620364666
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -2079.830483675003
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 131.19177408100077
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -2062.6813391447067
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 1043.1307001966982
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -2061.0251796245575
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 901.2606294724661
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -1546.2493133544922
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 1422.8373529430141
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 13.74605193710886,
+     "settings": {
+      "backend": "orb",
+      "model": "orbmol-v2",
+      "precision": "float32-high",
+      "device": "cuda"
+     },
+     "ase_load_s": 0.51643314701505,
+     "batch_singlepoint_s": 31.884938743896782,
+     "worst": {
+      "energy": 9.593367576599121e-05,
+      "forces": 0.0011487007141113281,
+      "stress": 0.0
+     },
+     "batch_relax_s": 4.095234940992668,
+     "batch_md_s": 5.317480660043657,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    }
+   ],
+   "errors": []
+  },
+  "mace": {
+   "gpu": "NVIDIA H100 MIG 3g.47gb",
+   "versions": {
+    "ase-calculator-kit": "0.6.5.dev1",
+    "torch": "2.15.0",
+    "torch-sim-atomistic": "0.6.2",
+    "nvalchemi-toolkit-ops": "0.5.0",
+    "mace-torch": "0.3.16",
+    "torch-dftd": "0.5.3",
+    "ase": "3.28.0",
+    "git_commit": "9671afd"
+   },
+   "records": [
+    {
+     "backend": "mace",
+     "label": "MACE-MH-1 omat_pbe + D3",
+     "kwargs": {
+      "model": "mh-1",
+      "dispersion": true
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] Cu32 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[0] Cu32 forces",
+       "ok": true,
+       "dF": 6.507616850948139e-08
+      },
+      {
+       "name": "singlepoint[0] Cu32 stress",
+       "ok": true,
+       "dS": 2.384185791327875e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 energy",
+       "ok": true,
+       "dE_per_atom": 3.484891463719974e-10
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 forces",
+       "ok": true,
+       "dF": 2.384187816062422e-07
+      },
+      {
+       "name": "singlepoint[1] CO2Pt36 stress vs finite difference (ASE disagrees)",
+       "ok": true,
+       "dS_batch_vs_ase": 0.3531374219993017,
+       "dS_batch_vs_fd": 2.77460316883138e-06,
+       "dS_ase_vs_fd": 0.3531346473961328
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 energy",
+       "ok": true,
+       "dE_per_atom": 4.440892098500626e-16
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 forces",
+       "ok": true,
+       "dF": 1.8400896976272785e-08
+      },
+      {
+       "name": "singlepoint[2] Cl8Na8 stress",
+       "ok": true,
+       "dS": 8.381903163733051e-09
+      },
+      {
+       "name": "singlepoint[3] Si16 energy",
+       "ok": true,
+       "dE_per_atom": 6.133280550102427e-09
+      },
+      {
+       "name": "singlepoint[3] Si16 forces",
+       "ok": true,
+       "dF": 2.411543457443016e-07
+      },
+      {
+       "name": "singlepoint[3] Si16 stress",
+       "ok": true,
+       "dS": 1.0244548482099547e-08
+      },
+      {
+       "name": "singlepoint[4] H2O energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[4] H2O forces",
+       "ok": true,
+       "dF": 0.0
+      },
+      {
+       "name": "relax[0] Cu32 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] Cu32 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.041788313073565196
+      },
+      {
+       "name": "relax[1] CO2Pt36 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] CO2Pt36 FixAtoms held",
+       "ok": true,
+       "moved": 0.0
+      },
+      {
+       "name": "relax[1] CO2Pt36 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04420578064961219
+      },
+      {
+       "name": "relax[2] Cl8Na8 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] Cl8Na8 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04191115013813554
+      },
+      {
+       "name": "relax[3] Si16 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] Si16 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04889984840397941
+      },
+      {
+       "name": "relax[4] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.045975092739610875
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -137.2533178579998
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 206.82996375796736
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -137.10054950284112
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 210.63399377706403
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -137.23665079898166
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 170.7916890906062
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -137.30266253667781
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 236.58179940826778
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 13.368373868986964,
+     "settings": {
+      "backend": "mace",
+      "model": "mh-1",
+      "head": "omat_pbe",
+      "default_dtype": "float64",
+      "accelerator": "none",
+      "dispersion": {
+       "xc": "pbe",
+       "damping": "bj",
+       "cutoff": 14.0,
+       "cutoff_smoothing": "poly"
+      },
+      "device": "cuda"
+     },
+     "ase_load_s": 0.3154929908923805,
+     "batch_singlepoint_s": 9.72251755814068,
+     "worst": {
+      "energy": 6.133280550102427e-09,
+      "forces": 2.411543457443016e-07,
+      "stress": 2.384185791327875e-07
+     },
+     "batch_relax_s": 7.130515561206266,
+     "batch_md_s": 3.14574121683836,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "mace",
+     "label": "MACE-OMOL-0",
+     "kwargs": {
+      "model": "omol-0"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] H2O energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[0] H2O forces",
+       "ok": true,
+       "dF": 4.440892098500626e-16
+      },
+      {
+       "name": "singlepoint[1] HO energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[1] HO forces",
+       "ok": true,
+       "dF": 9.992007221626409e-16
+      },
+      {
+       "name": "singlepoint[2] HO energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[2] HO forces",
+       "ok": true,
+       "dF": 1.7763568394002505e-15
+      },
+      {
+       "name": "singlepoint[3] H4N energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[3] H4N forces",
+       "ok": true,
+       "dF": 1.2434497875801753e-14
+      },
+      {
+       "name": "singlepoint[4] O2 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[4] O2 forces",
+       "ok": true,
+       "dF": 7.993605777301127e-15
+      },
+      {
+       "name": "singlepoint[5] CH4 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[5] CH4 forces",
+       "ok": true,
+       "dF": 2.636779683484747e-16
+      },
+      {
+       "name": "relax[0] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.043715364035304106
+      },
+      {
+       "name": "relax[1] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03078785586624748
+      },
+      {
+       "name": "relax[2] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.0033323083307160244
+      },
+      {
+       "name": "relax[3] H4N converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] H4N ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03918923440809634
+      },
+      {
+       "name": "relax[4] O2 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] O2 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.020356203429951553
+      },
+      {
+       "name": "relax[5] CH4 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[5] CH4 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03084058643989653
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -2079.7579270799547
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 363.2293603133258
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -2062.7192587185705
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 328.4239021406502
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -2061.053655094587
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 474.0939023179509
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -1545.7274269556324
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 814.5816870377486
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 1.84120212495327,
+     "settings": {
+      "backend": "mace",
+      "model": "omol-0",
+      "head": "omol",
+      "default_dtype": "float64",
+      "accelerator": "none",
+      "device": "cuda"
+     },
+     "ase_load_s": 0.26448276708833873,
+     "batch_singlepoint_s": 2.6742957048118114,
+     "worst": {
+      "energy": 0.0,
+      "forces": 1.2434497875801753e-14,
+      "stress": 0.0
+     },
+     "batch_relax_s": 2.2319179049227387,
+     "batch_md_s": 2.148849805118516,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    },
+    {
+     "backend": "mace",
+     "label": "MACE-POLAR-1",
+     "kwargs": {
+      "model": "polar-1-m"
+     },
+     "checks": [
+      {
+       "name": "singlepoint[0] H2O energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[0] H2O forces",
+       "ok": true,
+       "dF": 1.8871883222804087e-13
+      },
+      {
+       "name": "singlepoint[1] HO energy",
+       "ok": true,
+       "dE_per_atom": 2.2737367544323206e-13
+      },
+      {
+       "name": "singlepoint[1] HO forces",
+       "ok": true,
+       "dF": 6.530609386601327e-12
+      },
+      {
+       "name": "singlepoint[2] HO energy",
+       "ok": true,
+       "dE_per_atom": 2.2737367544323206e-13
+      },
+      {
+       "name": "singlepoint[2] HO forces",
+       "ok": true,
+       "dF": 3.4562630535361905e-14
+      },
+      {
+       "name": "singlepoint[3] H4N energy",
+       "ok": true,
+       "dE_per_atom": 9.094947017729283e-14
+      },
+      {
+       "name": "singlepoint[3] H4N forces",
+       "ok": true,
+       "dF": 6.269498808997298e-13
+      },
+      {
+       "name": "singlepoint[4] O2 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[4] O2 forces",
+       "ok": true,
+       "dF": 1.389999226830696e-13
+      },
+      {
+       "name": "singlepoint[5] CH4 energy",
+       "ok": true,
+       "dE_per_atom": 0.0
+      },
+      {
+       "name": "singlepoint[5] CH4 forces",
+       "ok": true,
+       "dF": 7.016609515630989e-14
+      },
+      {
+       "name": "relax[0] H2O converged",
+       "ok": true
+      },
+      {
+       "name": "relax[0] H2O ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.04366926782933983
+      },
+      {
+       "name": "relax[1] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[1] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03348301592903873
+      },
+      {
+       "name": "relax[2] HO converged",
+       "ok": true
+      },
+      {
+       "name": "relax[2] HO ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.011772386819929285
+      },
+      {
+       "name": "relax[3] H4N converged",
+       "ok": true
+      },
+      {
+       "name": "relax[3] H4N ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.022225364457725175
+      },
+      {
+       "name": "relax[4] O2 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[4] O2 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.026302324478563528
+      },
+      {
+       "name": "relax[5] CH4 converged",
+       "ok": true
+      },
+      {
+       "name": "relax[5] CH4 ASE fmax",
+       "ok": true,
+       "fmax_ase": 0.03099976775656985
+      },
+      {
+       "name": "md[0] finite",
+       "ok": true,
+       "energy": -2079.758617828959
+      },
+      {
+       "name": "md[0] temperature",
+       "ok": true,
+       "temperature": 365.42294099766684
+      },
+      {
+       "name": "md[1] finite",
+       "ok": true,
+       "energy": -2062.739139317526
+      },
+      {
+       "name": "md[1] temperature",
+       "ok": true,
+       "temperature": 336.47416147333564
+      },
+      {
+       "name": "md[2] finite",
+       "ok": true,
+       "energy": -2061.0700570653885
+      },
+      {
+       "name": "md[2] temperature",
+       "ok": true,
+       "temperature": 478.1411851844855
+      },
+      {
+       "name": "md[3] finite",
+       "ok": true,
+       "energy": -1545.991189221816
+      },
+      {
+       "name": "md[3] temperature",
+       "ok": true,
+       "temperature": 1079.3905093558083
+      }
+     ],
+     "failures": [],
+     "batch_load_s": 0.41130590508691967,
+     "settings": {
+      "backend": "mace",
+      "model": "polar-1-m",
+      "head": null,
+      "default_dtype": "float64",
+      "accelerator": "none",
+      "device": "cuda"
+     },
+     "ase_load_s": 0.21764387586154044,
+     "batch_singlepoint_s": 5.816445196978748,
+     "worst": {
+      "energy": 2.2737367544323206e-13,
+      "forces": 6.530609386601327e-12,
+      "stress": 0.0
+     },
+     "batch_relax_s": 3.155984796816483,
+     "batch_md_s": 4.454226400936022,
+     "default_dtype": {
+      "before": "torch.float32",
+      "after": "torch.float32"
+     }
+    }
+   ],
+   "errors": []
+  }
+ }
+}

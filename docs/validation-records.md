@@ -1,4 +1,104 @@
-# Reviewed 0.6.0 validation
+# Validation records
+
+Measured agreement behind each release that changed numerics. Older results
+are in [validation history](validation-history.md).
+
+## 0.7.0 batch mode (TSUBAME4 H100)
+
+Run on 2026-12-04 at commit `9671afd` with
+[tsubame_validation_070_batch.py](../tests/tsubame_validation_070_batch.py) on
+TSUBAME4 `gpu_h` (an **NVIDIA H100 MIG 3g.47gb** slice), as five jobs; every
+record is in the [machine-readable summary](validation-0.7.0.json). Later
+commits on the release branch change documentation only.
+
+| Environment | Packages |
+|---|---|
+| main (SevenNet, UMA, eSEN, MatterSim, NequIP) | Python 3.12.11, torch 2.13.0, torch-sim 0.6.2, nvalchemi-toolkit-ops 0.5.0, sevenn 0.13.0, flashtp-e3nn 0.1.0, fairchem-core 2.24.0, mattersim 1.2.5, nequip 0.18.0, torch-dftd 0.5.3, ASE 3.28.0 |
+| orb | Python 3.12.11, torch 2.15.0, torch-sim **0.6.0**, nvalchemi-toolkit-ops 0.3.1, orb-models 0.7.0 |
+| mace | Python 3.12.11, torch 2.15.0, torch-sim 0.6.2, mace-torch 0.3.16, torch-dftd 0.5.3 |
+
+### Batch against ASE
+
+Each configuration built `get_batch_calculator(...)` and `get_calculator(...)`
+with the same arguments and compared them per structure. Materials set: a
+rattled Cu32 bulk; a Pt36 `fcc111` (3×3×4, vacuum 8 Å) slab with O and CO and
+its bottom two layers fixed, `pbc=(True, True, False)`; rattled NaCl16;
+sheared Si16; and a gas-phase H2O. Molecular set: H2O, OH⁻, OH (doublet), NH4⁺,
+O2 (triplet), CH4, each with `atoms.info` charge and multiplicity. Gates:
+1e-4 eV/atom, 5e-3 eV/Å, 1e-3 eV/Å³. `batch_relax` (FIRE, `fmax=0.05`) had to
+converge, the ASE calculator had to agree that the relaxed forces are below
+0.06 eV/Å, and fixed atoms had to stay within 1e-5 Å (they moved at most
+3.3e-7 Å, float32 round-off). `batch_md` (50 Langevin steps at 300 K) is a
+smoke test only: finite energies and 0 < T < 3000 K.
+
+| Backend | Configuration | max ΔE (eV/atom) | max ΔF (eV/Å) | max Δσ (eV/Å³) | Relaxed (max ASE fmax) |
+|---|---|---:|---:|---:|---|
+| `sevennet` | 7net-omni `matpes_pbe` + D3 | 9.7e-6 | 1.8e-3 | 8.1e-7 | 5/5 (0.047) |
+| `sevennet` | 7net-omni `mpa` | 1.0e-5 | 1.6e-3 | 7.2e-7 | 5/5 (0.047) |
+| `sevennet` | 7net-omat | 1.0e-5 | 2.0e-3 | 8.6e-7 | 5/5 (0.049) |
+| `uma` | uma-s-1p2p1 `omat` + D3 | 1.9e-5 | 3.0e-3 | 1.7e-6 | 5/5 (0.048) |
+| `uma` | uma-s-1p2p1 `oc20` + D3 (zero) | 1.1e-6 | 1.8e-4 | 1.5e-7 | 5/5 (0.050) |
+| `uma` | uma-s-1p2p1 `omol` | 3.2e-5 | 1.2e-6 | — | 6/6 (0.044) |
+| `esen` | esen-sm-conserving-all-omol | 3.7e-5 | 7.5e-6 | — | 6/6 (0.044) |
+| `mattersim` | 1M + D3 | 1.2e-6 | 3.9e-4 | 7.2e-7 | 4/4 (0.049) |
+| `mattersim` | 5M | 2.4e-6 | 4.3e-4 | 1.4e-6 | 4/4 (0.049) |
+| `nequip` | OAM-L + D3 | 4.8e-7 | 7.3e-5 | 2.3e-7 | 5/5 (0.046) |
+| `mace` | MACE-MH-1 `omat_pbe` + D3 | 6.1e-9 | 2.4e-7 | 2.4e-7 | 5/5 (0.049) |
+| `mace` | MACE-OMOL-0 | 0 | 1.2e-14 | — | 6/6 (0.044) |
+| `mace` | MACE-POLAR-1 (medium) | 2.3e-13 | 6.5e-12 | — | 6/6 (0.044) |
+| `orb` | OrbMol-v2 | 9.6e-5 | 1.2e-3 | — | 6/6 (0.043) |
+
+- UMA and eSEN were compared with `get_calculator(..., inference_settings="batch")`,
+  the FP32 preset batch mode always uses; the ASE default (Nitro, TF32) is a
+  different precision.
+- MACE-MH-1, Pt slab: the ASE `MACECalculator` stress differs from the
+  finite-difference stress by 0.353 eV/Å³, and the batch stress agrees with the
+  finite difference to 2.8e-6 eV/Å³, so the table's stress column for MACE
+  covers the fully periodic cells (see
+  [Known upstream quirks](../AGENTS.md#known-upstream-quirks)).
+- MatterSim ran on the four periodic structures. The batch model refused the
+  water molecule, and the ASE path computed it (-14.0813 eV with 1M + D3,
+  -14.1175 eV with 5M).
+- FlashTP (`enable_flash="auto"`, 7net-omni `matpes_pbe`) engaged in both ASE and
+  batch mode; batch FlashTP against ASE plain e3nn: at most 9.5e-6 eV/atom and
+  1.6e-3 eV/Å.
+- torch's default dtype stayed float32 in every record except NequIP's, which
+  left it at float64; NequIP therefore ran in a process of its own.
+
+### Throughput
+
+256 single points and 64 FIRE relaxations (`fmax=0.05`, at most 500 steps) of
+37–38-atom `fcc111` (3×3×4) slabs of Pt, Pd, Cu, Ag, Au and Ni with O, OH, CO or
+N at four sites, bottom two layers fixed, displaced by 0.03 Å. The ASE side
+makes one call per structure and relaxes with ASE's FIRE; it was warmed on six
+compositions first, so no recompilation fell inside its timed loops (checked
+from the upstream log). The batch side used the helpers with
+`autobatcher="auto"`. Its first call includes the GPU memory measurement,
+capped at four times the input's 9472 atoms; the relaxations reuse it.
+
+| Model | ASE, 256 single points | Batch, first call | Batch, repeat | Speed-up | ASE, 64 relaxations | Batch, 64 relaxations | Speed-up |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SevenNet 7net-omni `matpes_pbe` + D3, FlashTP | 10.6 s | 12.6 s | 2.0 s | 5.3× | 169 s (69 steps on average) | 28.9 s | 5.9× |
+| UMA uma-s-1p2p1 `omat` + D3 | 12.8 s | 187 s | 9.5 s | 1.3× | 251 s (82 steps) | 172 s | 1.5× |
+
+- All 64 batch relaxations converged with both models.
+- UMA's ASE side ran on its default: Nitro refused the changing composition,
+  and fairchem settled in its `general` TF32 mode. Batch mode runs the FP32
+  `"batch"` preset, so the UMA row compares TF32 single structures with FP32
+  batches.
+- The memory measurement dominates a first call. Before it was capped
+  (commit `336dbbd`, torch-sim's 500 000-atom probe), five structures in three
+  `pbc` groups took 1083 s on UMA's first `batch_singlepoint`; at `9671afd`
+  the same configuration took 14 s, and OrbMol-v2's first call fell from 168 s
+  to 32 s. When the whole input surely fits in GPU memory,
+  `autobatcher=False` skips the measurement.
+
+The first run at `336dbbd` also found MatterSim's NaN for a rattled water
+molecule in batch mode and NequIP's process-wide float64 default dtype, which
+broke a SevenNet ASE calculator and UMA Nitro built after it. Both are
+described under [Known upstream quirks](../AGENTS.md#known-upstream-quirks).
+
+## Reviewed 0.6.0 validation
 
 Validated on 2026-09-22 after review of the release preparation. The source
 hashes in the [machine-readable summary](validation-0.6.0.json) match the shipped
@@ -6,7 +106,7 @@ DFT source. Reproduce the CPU/GPU checks with
 [tsubame_validation_060.py](../tests/tsubame_validation_060.py) on a scheduled
 compute node. Earlier results remain in [validation history](validation-history.md).
 
-## Review corrections
+### Review corrections
 
 The review reproduced and fixed:
 
@@ -29,7 +129,7 @@ The review reproduced and fixed:
   spin conventions and a citation author. Correct prior material was moved to
   dedicated pages and new examples checked against the implemented API.
 
-## Regression suite and real molecular models
+### Regression suite and real molecular models
 
 - Lightweight environment: **360 passed, 10 skipped**, with 40 slow cases
   deselected. The skips are the explicitly optional real-PySCF tests.
@@ -48,7 +148,7 @@ The review reproduced and fixed:
   when a NumPy field was changed in place from zero to 0.05 V/Angstrom in z.
   The changed-field result matched a fresh calculation exactly in this test.
 
-## TSUBAME4 CPU / H100 checks
+### TSUBAME4 CPU / H100 checks
 
 The final sequential compute-node run on **r4n11** passed all **11 checks**.
 Environment: ASE 3.28.0, PySCF 2.14.0, GPU4PySCF 1.8.1,
@@ -86,7 +186,7 @@ Newton density projection followed by charge-change rejection of the old guess.
 Checkpoint write/read errors, source-file preservation and changed-geometry
 restart are additionally covered by the local regression tests.
 
-## Limits and numerical interpretation
+### Limits and numerical interpretation
 
 - **CPU PySCF 2.14 UKS + NLC/VV10 Hessians are unsupported**, with or without
   DF. Tests require the explicit error; they do not call this CPU Hessian a

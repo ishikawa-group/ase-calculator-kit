@@ -189,15 +189,21 @@ These are deliberate design decisions, not oversights.
     every other ASE constraint, and validates charge/multiplicity for molecular
     models; `KitBatchModel.forward` refuses a molecular state without them
     (fairchem/MACE fill 0 silently); `batch_relax` converges on force.
-    Returned `Atoms` are copies of the inputs with results attached. With
-    `autobatcher` true the helpers measure GPU memory once with
-    `BinningAutoBatcher` (`_memory_limit` in `batch.py`) and cache the limit on
-    the model per pbc, reused within 25 % of the measured metric range (a
-    slab's metric follows its bounding box, so relaxed outputs never match
-    exactly): `ts.optimize` would otherwise probe two
-    or three times per call (about 40 s each on an H100). The probe passes both
-    OOM messages and empties the CUDA cache itself because orb's torch-sim
-    0.6.0 does neither.
+    Returned `Atoms` are copies of the inputs with results attached, NaN
+    included (`_finish` once dropped NaN forces, which surfaced as
+    `PropertyNotImplementedError`); every structure is checked before the
+    first pbc group runs. A model may refuse structures with no periodic axis
+    (`nonperiodic_error`, MatterSim). With `autobatcher` true the helpers
+    measure GPU memory once with `BinningAutoBatcher` (`_memory_limit` in
+    `batch.py`), capped at 4x the input's atoms (min 1000): torch-sim's
+    500 000-atom probe took 1083 s for five UMA structures on an H100 MIG
+    slice. The limit is cached on the model per pbc and reused within 25 % of
+    the measured metric range (a slab's metric follows its bounding box, so
+    relaxed outputs never match exactly) when the input fits under it in one
+    batch or would not widen the probe; a capped probe's limit is a floor.
+    `ts.optimize` alone would probe two or three times per call. The probe
+    passes both OOM messages and empties the CUDA cache itself because orb's
+    torch-sim 0.6.0 does neither.
 16. **SevenNet `enable_flash` defaults to `"auto"`** (user decision for 0.7.0):
     FlashTP when CUDA + `flashTP_e3nn` + no cueq/oeq, else e3nn, with one
     warning on CUDA without FlashTP. `True` keeps the strict 0.6.2 checks. A
@@ -310,6 +316,29 @@ Three things make this go wrong, and all three have happened here:
    and never changes, so it needs no per-release edit.
 
 ## Known upstream quirks
+
+- **Loading a NequIP model sets torch's default dtype to float64 for the
+  whole process.** nequip 0.18's compiled-model loader calls
+  `set_global_state()`, which runs `torch.set_default_dtype(torch.float64)`
+  once and never restores it; ASE and batch paths alike (measured 2026-12-04
+  on an H100). SevenNet's ASE calculator (e3nn `Linear`) and UMA's Nitro
+  `prepare_for_inference` built afterwards raise dtype errors; SevenNet's
+  batch model gave unchanged numbers. Failures are loud, so the kit documents
+  it (`docs/backends.md`, `docs/batch.md`) and does not restore the dtype:
+  that would change nequip's own environment and needs the user's decision
+  plus a GPU re-validation. `tests/tsubame_validation_070_batch.py` refuses
+  to run `nequip` together with anything else.
+
+- **mattersim's torch-sim wrapper computes NaN for some molecules.** Measured
+  2026-12-04 (mattersim 1.2.5, H100): for a rattled `molecule("H2O")` with
+  `pbc=False`, `TorchSimWrapper` (which builds its own placeholder box and
+  wraps positions into it) produced 7 graph edges instead of 6 and a NaN
+  energy; the ASE path gave -14.0715 eV, and the same molecule shifted by
+  +5 Å matched it in batch. The unrattled molecule happened to match. The
+  batch model therefore refuses structures with no periodic axis
+  (`NONPERIODIC_BATCH_ERROR` in `backends/mlip/mattersim.py`); a kit-side
+  shift would be a new input adapter and needs user authorization. Report
+  upstream before relaxing.
 
 - **mace-torch's ASE `MACECalculator` stress is wrong for partly periodic
   cells.** Measured 2026-12-04 (mace-torch 0.3.16, MACE-MH-1, CPU) on a Pt36

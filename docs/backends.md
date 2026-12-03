@@ -206,6 +206,12 @@ a 5.1× faster force call (4.1× with D3).
 NequIP OAM models are loaded through NequIP's `nequip.net:` loader and cached by
 NequIP. To avoid a download, pass `model_path="path/to/model.nequip.zip"`.
 
+Loading one sets torch's default dtype to float64 for the rest of the process
+(nequip 0.18, measured on an H100). A SevenNet ASE calculator or UMA's Nitro
+path built afterwards in the same process raised
+`both inputs should have same dtype`. When comparing models in one script,
+create the NequIP calculator last or run it in its own process.
+
 ### MatterSim `model`
 
 `1M` (default) is for fast screening, `5M` is more accurate. Keep the checkpoint

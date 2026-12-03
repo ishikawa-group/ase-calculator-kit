@@ -323,7 +323,7 @@ YAMLと異なるときはキャッシュを返す前にもエラーにし、info
 チェックポイントの物理条件・基底の内容・電子状態は計算時のスナップショットと照合する。
 未収束の再開は明示的に許可する必要があり、失敗診断と有効な計算結果を混同しない。
 設定検証と保存・診断の補助処理は`_pyscf_support.py`、実行順序は`pyscf.py`に置く。
-詳しい契約と検証範囲は[pyscf.md](pyscf.md)と[validation-records.md](validation-records.md)。
+詳しい契約と検証範囲は[pyscf.md](pyscf.md)と[validation-records.md](validation-records.md#reviewed-060-validation)。
 
 
 ## CP2K backend
@@ -377,6 +377,22 @@ fairchemの`FairChemModel`、MatterSim、NequIP、MACE、orb）で、このパ�
 3. **FixAtomsを黙って落とさない。** torch-simの`atoms_to_state`はASEの拘束を捨てるので、
    `to_batch_state`が`FixAtoms`をtorch-simの`FixAtoms`へ写し、それ以外の拘束はエラーにします。
    `batch_relax`はtorch-simの既定（エネルギー差1e-3 eV）ではなく、最大力`fmax`で収束を判定します。
+
+結果は入力のコピーに付けて返し、NaNもそのまま残します。以前は`_finish`がNaNの力を捨てており、
+`PropertyNotImplementedError`という分かりにくい形で表に出ていました。拘束・charge/spin・モデルが
+受け付けない構造は、最初のpbcグループを計算する前に全構造まとめて確認します。
+
+GPUメモリの上限は、torch-simの`BinningAutoBatcher`で一度だけ測り、pbcごとにモデルへ保存します。
+torch-simは構造を何倍にも並べたものでOOMになるか50万原子に達するまでモデルを回します。
+UMAではH100 MIGで5構造に1083秒かかったので、入力の原子数の4倍（最低1000原子）で
+打ち切っています。打ち切った測定値は「少なくともここまでは載る」という下限なので、
+入力がそれを超えるときだけ、より広く測り直します。
+
+MatterSimのbatchモデルは周期軸の無い構造（気相の分子）を拒否します。mattersim 1.2.5の
+torch-simラッパーは分子を自前の箱に折り返して入れ、乱した水分子でエネルギーがNaNになりました
+（ASE経路は正常）。NequIPを読み込むと、そのプロセスの間はtorchの既定dtypeがfloat64になり、
+後から作るSevenNetのASE calculatorやUMAのNitroがdtypeエラーで止まります（AGENTS.mdの
+Known upstream quirks）。
 
 上流にtorch-simインターフェースが無いCHGNet・MatGLとDFTは`BatchNotSupportedError`で、
 理由を書いて拒否します。orb-models 0.7.0は`nvalchemi-toolkit-ops<0.4`を固定しているため、
