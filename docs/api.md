@@ -184,6 +184,10 @@ state = to_batch_state(atoms_list, model)                    # for ts.optimize e
 ```
 
 Same names and keywords as `get_calculator`; see [Batch mode](batch.md).
+Every helper takes `autobatcher="auto"` (choose the batch size on CUDA, one
+batch on the CPU; `False` for one batch, or a torch-sim batcher) and
+`max_memory_fraction=0.7` (upper bound on one batch's GPU memory, as a fraction
+of what is free when the size is chosen).
 
 ### Exceptions
 

@@ -33,6 +33,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 import importlib
 import inspect
+import math
 from typing import Any
 
 import numpy as np
@@ -126,93 +127,238 @@ def _resolve_autobatcher(autobatcher: Any, model) -> Any:
     return autobatcher
 
 
-def _autobatcher(ts, model, state, autobatcher: Any, *, in_flight: bool) -> Any:
-    """Turn ``autobatcher=True`` into a torch-sim batcher with a known memory limit.
+#: Upper bound on the GPU memory a batch may use, as a fraction of the memory
+#: free when the batch size is measured (user decision for 0.7.0: 70 %).
+MEMORY_FRACTION = 0.7
+#: Keep doubling the batch while the time per structure drops by more than 3 %.
+_GAIN = 0.97
+#: Of the sizes measured, take the smallest within 2 % of the fastest.
+_TIE = 1.02
+#: Reuse a measurement for inputs whose largest structure is within 25 %.
+_BAND = 1.25
+_OOM_MESSAGES = ("CUDA out of memory", "Failed to allocate")
 
-    torch-sim sizes batches by running the model on ever larger copies of the
-    smallest and largest structure until the GPU runs out of memory or 500 000
-    atoms are reached. That takes minutes for a large model, and
-    ``ts.optimize`` alone does it two or three times per call. Here it is done
-    once, with ``BinningAutoBatcher``, and stops at four times the atoms of the
-    input (at least 1000): room for far more than the input holds buys
-    nothing. The limit is kept on the model per pbc, then reused while later
-    inputs stay within 25 % of the measured size range (torch-sim's
-    ``memory_scales_with`` metric) and either fit under it in one batch or
-    would not widen the probe. Other inputs are measured again. A torch-sim
-    autobatcher passed in is used as it is.
+
+def _check_fraction(max_memory_fraction: float) -> float:
+    fraction = float(max_memory_fraction)
+    if not 0.0 < fraction <= 0.95:
+        raise ValueError(f"max_memory_fraction must be in (0, 0.95], got {max_memory_fraction!r}.")
+    return fraction
+
+
+def _memory_metrics(atoms_list: list[Atoms], model) -> np.ndarray:
+    """torch-sim's ``memory_scales_with`` metric per structure, on the CPU.
+
+    torch-sim computes ``n_atoms_x_density`` one structure at a time on the
+    model's device for anything not fully periodic, and its batchers do so
+    again on every call; this is the same formula from the ASE objects.
     """
-    batching = _resolve_autobatcher(autobatcher, model)
-    if batching is not True:
-        return batching
-    cls = ts.InFlightAutoBatcher if in_flight else ts.BinningAutoBatcher
-    return cls(
-        model=model,
-        memory_scales_with=model.memory_scales_with,
-        max_memory_scaler=_memory_limit(ts, model, state),
-    )
+    scales = getattr(model, "memory_scales_with", "n_atoms_x_density")
+    n_atoms = np.array([len(item) for item in atoms_list], dtype=float)
+    if scales == "n_atoms":
+        return n_atoms
+    if scales == "n_atoms_x_density":
+        out = np.empty(len(atoms_list))
+        for index, item in enumerate(atoms_list):
+            n = n_atoms[index]
+            if item.pbc.all():
+                volume = abs(item.cell.volume) / 1000.0  # nm^3, as torch-sim
+                out[index] = n * n / volume if volume > 0 else n
+            else:
+                extent = item.positions.max(axis=0) - item.positions.min(axis=0)
+                extent = extent + np.where(item.pbc, 0.0, 2.0)
+                out[index] = n * n / (np.prod(extent) / 1000.0)
+        return out
+    _, ts = _torch_sim()  # "n_edges" and anything newer: torch-sim's own code
+    state = ts.io.atoms_to_state(atoms_list, "cpu", model.dtype)
+    return np.asarray(ts.autobatching.calculate_memory_scalers(state, scales), dtype=float)
 
 
-_MEMORY_BAND = 1.25
-#: The probe stops at this many times the atoms of the input group (but at
-#: least _PROBE_MIN_ATOMS, at most torch-sim's own 500 000): measuring room
-#: for far more than the input holds is what made a first call on five UMA
-#: structures take 18 minutes on an H100 MIG slice.
-_PROBE_HEADROOM = 4
-_PROBE_MIN_ATOMS = 1_000
-_PROBE_MAX_ATOMS = 500_000
+def _free_memory(device) -> float:
+    """Bytes free on ``device`` (CUDA), or infinity elsewhere."""
+    import torch
+
+    if getattr(device, "type", str(device)) != "cuda":
+        return float("inf")
+    torch.cuda.synchronize(device)
+    torch.cuda.empty_cache()
+    return float(torch.cuda.mem_get_info(device)[0])
 
 
-def _memory_limit(ts, model, state) -> float:
-    metrics = ts.autobatching.calculate_memory_scalers(state, model.memory_scales_with)
-    low, high, total = min(metrics), max(metrics), sum(metrics)
-    wanted = min(max(_PROBE_HEADROOM * state.n_atoms, _PROBE_MIN_ATOMS), _PROBE_MAX_ATOMS)
-    key = tuple(bool(p) for p in np.atleast_1d(state.pbc.detach().cpu().numpy()))
-    cache = getattr(model, "_kit_memory_limits", None)
+def _measure(model, state) -> tuple[float, float]:
+    """Seconds of one forward pass after a warm-up one, and the bytes it held.
+
+    The warm-up absorbs allocation, kernel selection and recompilation for a
+    new shape (OrbMol compiles per size). Memory is the larger of PyTorch's
+    peak and what the device lost overall, which also sees allocators outside
+    PyTorch (Warp's neighbour lists).
+    """
+    import time
+
+    import torch
+
+    cuda = model.device.type == "cuda"
+    if cuda:
+        torch.cuda.synchronize(model.device)
+        torch.cuda.empty_cache()  # so that the previous size's cache is not counted as free
+        free_before = torch.cuda.mem_get_info(model.device)[0]
+        base = torch.cuda.memory_allocated(model.device)
+        torch.cuda.reset_peak_memory_stats(model.device)
+    model(state)
+    if cuda:
+        torch.cuda.synchronize(model.device)
+    best = float("inf")
+    for _ in range(2):
+        start = time.perf_counter()
+        model(state)
+        if cuda:
+            torch.cuda.synchronize(model.device)
+        elapsed = time.perf_counter() - start
+        best = min(best, elapsed)
+        if elapsed > 0.2:  # long enough that one run is not noise
+            break
+    if not cuda:
+        return best, 0.0
+    peak = torch.cuda.max_memory_allocated(model.device) - base
+    lost = free_before - torch.cuda.mem_get_info(model.device)[0]
+    return best, float(max(peak, lost))
+
+
+def _is_oom(exc: BaseException) -> bool:
+    return any(message in str(exc) for message in _OOM_MESSAGES)
+
+
+def _plan_batch(model, members: list[Atoms], metrics: np.ndarray, fraction: float) -> float:
+    """Largest total memory metric per batch, chosen for speed under a memory cap.
+
+    The largest structure of the group is run as 1, 2, 4, ... copies, each
+    timed, until the time per structure stops dropping (by more than 3 %),
+    the next size would pass ``fraction`` of the free GPU memory, or the
+    batch covers the whole input. The smallest size within 2 % of the
+    fastest wins: a full GPU is not the goal (upstream UMA got twice as slow
+    per structure when it was filled). Every measured size has run, so the
+    chosen one is known to fit.
+
+    The result is cached on the model per pbc and fraction, and reused for
+    inputs whose largest structure is within 25 % of the measured one, when
+    the measurement was complete or the new input is within 25 % of the
+    largest batch it ran.
+    """
+    torch, _ = _torch_sim()
+    rep_index = int(np.argmax(metrics))
+    rep_metric = float(metrics[rep_index])
+    total = float(metrics.sum())
+    key = (tuple(bool(p) for p in members[rep_index].pbc), fraction)
+    cache = getattr(model, "_kit_batch_plans", None)
     if not isinstance(cache, dict):
         cache = {}
         try:
-            model._kit_memory_limits = cache
+            model._kit_batch_plans = cache
         except (AttributeError, TypeError):  # a model that refuses new attributes
             pass
     known = cache.get(key)
     if known is not None:
-        limit, measured_low, measured_high, probed_atoms = known
-        # The metric of a slab or molecule follows its bounding box, so a
-        # relaxed or freshly generated structure never lands exactly inside
-        # the measured range. Within this band it is the same kind of input;
-        # the band is relative to the measured range, so it cannot drift.
-        same_kind = (
-            measured_low / _MEMORY_BAND <= low
-            and high <= measured_high * _MEMORY_BAND
-            and high <= limit
-        )
-        # A probe that reached its atom cap without running out of memory
-        # returns a floor, not the capacity: reuse it when this input fits
-        # under it in one batch, or when a wider probe would not be wider.
-        if same_kind and (total <= limit or wanted <= probed_atoms):
-            return limit
-    probe = ts.BinningAutoBatcher(
-        model=model,
-        memory_scales_with=model.memory_scales_with,
-        max_atoms_to_try=wanted,
-        max_memory_padding=0.9,  # what torch-sim's own runners use
-        # torch-sim 0.6.0 (the version orb-models allows) recognises only the
-        # first message; Warp's neighbour lists report "Failed to allocate".
-        oom_error_message=["CUDA out of memory", "Failed to allocate"],
-    )
-    try:
-        limit = float(probe.load_states(state))
-    finally:
-        # Hand the memory the probe left cached back to the device, so Warp's
-        # separate allocator is not starved on the next call (torch-sim 0.6.2
-        # does this itself; 0.6.0 does not).
-        import torch
+        same_kind = known["rep_metric"] / _BAND <= rep_metric <= known["rep_metric"] * _BAND
+        if same_kind and (known["complete"] or total <= known["covered"] * _BAND):
+            # The metric tracks memory, so the measured total carries over;
+            # one structure always fits, as it did in the measurement. When
+            # the whole input in one batch was the fastest size measured, a
+            # slightly larger input (relaxed slabs are denser) stays whole.
+            limit = known["limit"]
+            if not known["complete"] and limit >= known["covered"]:
+                limit = max(limit, total * (1 + 1e-4))
+            return max(limit, rep_metric * (1 + 1e-4))
 
-        if torch.cuda.is_available():
-            torch.cuda.synchronize()
+    rep = members[rep_index]
+    budget = fraction * _free_memory(model.device)
+    measured: list[tuple[int, float]] = []  # (copies, seconds per structure)
+    complete = False
+    copies = 1
+    try:
+        while True:
+            state = to_batch_state([rep] * copies, model)
+            try:
+                seconds, used = _measure(model, state)
+            except (RuntimeError, MemoryError) as exc:
+                if not _is_oom(exc):
+                    raise
+                complete = True
+                break
+            finally:
+                del state
+            if used > budget:
+                complete = True
+                break
+            measured.append((copies, seconds / copies))
+            if copies * rep_metric >= total:
+                break  # this batch already holds the whole input
+            if len(measured) >= 2 and measured[-1][1] > _GAIN * measured[-2][1]:
+                complete = True
+                break
+            if 2 * used > budget:
+                complete = True
+                break
+            # Double, but end exactly at the input's size rather than past it.
+            copies = min(2 * copies, max(copies + 1, math.ceil(total / rep_metric - 1e-9)))
+    finally:
+        if model.device.type == "cuda":
+            torch.cuda.synchronize(model.device)
             torch.cuda.empty_cache()
-    cache[key] = (limit, low, high, wanted)
+    if measured:
+        fastest = min(per for _, per in measured)
+        best = min(n for n, per in measured if per <= _TIE * fastest)
+    else:  # not even one copy fitted the budget: one structure at a time
+        best = 1
+    # torch-sim recomputes the metric in the model's dtype; the margin keeps a
+    # float32 rounding of the largest structure from exceeding the limit.
+    limit = best * rep_metric * (1 + 1e-4)
+    covered = max((n for n, _ in measured), default=1) * rep_metric
+    cache[key] = {"limit": limit, "rep_metric": rep_metric, "complete": complete,
+                  "covered": covered, "measured": measured}
     return limit
+
+
+def _bins(metrics: np.ndarray, limit: float | None) -> list[list[int]]:
+    """First-fit decreasing: indices into ``metrics``, each bin within ``limit``."""
+    order = np.argsort(-metrics, kind="stable")
+    if limit is None:
+        return [sorted(order.tolist())]
+    bins: list[list[int]] = []
+    room: list[float] = []
+    for index in order.tolist():
+        size = float(metrics[index])
+        for k, free in enumerate(room):
+            if size <= free:
+                bins[k].append(index)
+                room[k] = free - size
+                break
+        else:
+            bins.append([index])
+            room.append(limit - size)
+    return [sorted(b) for b in bins]
+
+
+def _batch_limit(model, members: list[Atoms], autobatcher: Any, fraction: float):
+    """``None`` for one batch, a torch-sim batcher passed in, or a metric limit."""
+    batching = _resolve_autobatcher(autobatcher, model)
+    if batching is False:
+        return None, None
+    metrics = _memory_metrics(members, model)
+    if batching is True:
+        if len(members) == 1:
+            return None, metrics
+        return _plan_batch(model, members, metrics, fraction), metrics
+    return batching, metrics  # a torch-sim autobatcher, used as it is
+
+
+def _torchsim_batcher(ts, model, limit, *, in_flight: bool):
+    """What ``ts.optimize`` / ``ts.integrate`` get for a limit from :func:`_batch_limit`."""
+    if limit is None:
+        return False
+    if not isinstance(limit, float):
+        return limit
+    cls = ts.InFlightAutoBatcher if in_flight else ts.BinningAutoBatcher
+    return cls(model=model, memory_scales_with=model.memory_scales_with, max_memory_scaler=limit)
 
 
 def to_batch_state(atoms: Atoms | Sequence[Atoms], model):
@@ -280,10 +426,9 @@ def to_batch_state(atoms: Atoms | Sequence[Atoms], model):
     return state
 
 
-def _split(values, system_idx, n_systems: int) -> list[np.ndarray]:
-    values = values.detach().cpu().numpy()
-    owner = system_idx.detach().cpu().numpy()
-    return [values[owner == k] for k in range(n_systems)]
+def _split(values, counts: list[int]) -> list[np.ndarray]:
+    """Per-structure blocks of an atom-indexed tensor (structures are contiguous)."""
+    return np.split(values.detach().cpu().numpy(), np.cumsum(counts)[:-1])
 
 
 def _finish(
@@ -322,6 +467,7 @@ def batch_singlepoint(
     model,
     *,
     autobatcher: Any = "auto",
+    max_memory_fraction: float = MEMORY_FRACTION,
 ) -> list[Atoms]:
     """Energies, forces and stresses of many structures in batches.
 
@@ -332,13 +478,18 @@ def batch_singlepoint(
     model:
         From :func:`get_batch_calculator`.
     autobatcher:
-        ``"auto"`` (default) sizes batches to GPU memory on CUDA and puts
-        everything in one batch on the CPU; ``True``/``False`` or a torch-sim
-        ``BinningAutoBatcher`` are accepted too. The GPU memory limit is
-        measured up to four times the input's atoms and kept on the model, so
-        later calls with the same pbc on structures within 25 % of the
-        measured size skip the measurement, unless they hold more atoms than
-        it covered.
+        ``"auto"`` (default) chooses the batch size on CUDA and puts everything
+        in one batch on the CPU. ``True`` chooses it on any device, ``False``
+        runs one batch, and a torch-sim ``BinningAutoBatcher`` is used as it
+        is. The choice times the largest structure in batches of 1, 2, 4, ...
+        copies and takes the fastest size, never more than
+        ``max_memory_fraction`` of the GPU memory free at that moment. It is
+        kept on the model, so later calls with the same pbc on structures
+        within 25 % of the measured size start at once.
+    max_memory_fraction:
+        Upper bound on the GPU memory one batch may use, as a fraction of the
+        free memory when the batch size is chosen (0.7 by default, at most
+        0.95).
 
     Returns
     -------
@@ -348,25 +499,53 @@ def batch_singlepoint(
     """
     torch, ts = _torch_sim()
     atoms_list = _as_list(atoms)
+    fraction = _check_fraction(max_memory_fraction)
     _check_inputs(atoms_list, model)
     out: list[Atoms | None] = [None] * len(atoms_list)
     for group in _group_by_pbc(atoms_list):
         members = [atoms_list[i] for i in group]
-        state = to_batch_state(members, model)
-        batching = _autobatcher(ts, model, state, autobatcher, in_flight=False)
-        props = ts.static(state, model, autobatcher=batching)
-        for k, index in enumerate(group):
-            prop = props[k]
-            energy = float(prop["potential_energy"].reshape(-1)[0])
-            forces = prop.get("forces")
-            stress = prop.get("stress")
-            out[index] = _finish(
-                atoms_list[index],
-                energy=energy,
-                forces=None if forces is None else forces.detach().cpu().numpy().reshape(-1, 3),
-                stress=None if stress is None else stress.detach().cpu().numpy().reshape(3, 3),
-            )
+        limit, metrics = _batch_limit(model, members, autobatcher, fraction)
+        if limit is not None and not isinstance(limit, float):
+            _static_with_batcher(ts, model, members, group, limit, atoms_list, out)
+            continue
+        bins = [list(range(len(members)))] if metrics is None else _bins(metrics, limit)
+        for chunk in bins:
+            # The model is called directly: ts.static recomputes the memory
+            # metric on the device and repacks the batch, which cost as much
+            # as the SevenNet forward pass itself for 256 slabs.
+            state = to_batch_state([members[k] for k in chunk], model)
+            results = model(state)
+            counts = state.n_atoms_per_system.tolist()
+            energies = results["energy"].detach().reshape(-1).cpu().numpy()
+            forces = results.get("forces") if model.compute_forces else None
+            forces = None if forces is None else _split(forces, counts)
+            stress = results.get("stress") if model.compute_stress else None
+            stress = None if stress is None else stress.detach().cpu().numpy().reshape(-1, 3, 3)
+            for j, k in enumerate(chunk):
+                index = group[k]
+                out[index] = _finish(
+                    atoms_list[index],
+                    energy=float(energies[j]),
+                    forces=None if forces is None else forces[j],
+                    stress=None if stress is None else stress[j],
+                )
+            del state, results
     return out  # type: ignore[return-value]
+
+
+def _static_with_batcher(ts, model, members, group, batcher, atoms_list, out) -> None:
+    """``ts.static`` with a torch-sim batcher the caller built themselves."""
+    props = ts.static(to_batch_state(members, model), model, autobatcher=batcher)
+    for k, index in enumerate(group):
+        prop = props[k]
+        forces = prop.get("forces") if model.compute_forces else None
+        stress = prop.get("stress") if model.compute_stress else None
+        out[index] = _finish(
+            atoms_list[index],
+            energy=float(prop["potential_energy"].reshape(-1)[0]),
+            forces=None if forces is None else forces.detach().cpu().numpy().reshape(-1, 3),
+            stress=None if stress is None else stress.detach().cpu().numpy().reshape(3, 3),
+        )
 
 
 def _keyword_names(fn) -> tuple[set[str], bool]:
@@ -418,6 +597,7 @@ def batch_relax(
     relax_cell: bool = False,
     cell_filter: str = "frechet",
     autobatcher: Any = "auto",
+    max_memory_fraction: float = MEMORY_FRACTION,
     steps_between_swaps: int = 5,
     **optimizer_kwargs: Any,
 ) -> list[Atoms]:
@@ -439,8 +619,11 @@ def batch_relax(
         torch-sim's ``cell_filter`` — ``"frechet"`` (default, ASE's
         ``FrechetCellFilter``) or ``"unit"``.
     autobatcher:
-        As in :func:`batch_singlepoint`; converged structures leave the batch
-        and waiting ones take their place.
+        As in :func:`batch_singlepoint` (a torch-sim ``InFlightAutoBatcher``
+        is accepted here); converged structures leave the batch and waiting
+        ones take their place, so the GPU stays full until the last ones.
+    max_memory_fraction:
+        As in :func:`batch_singlepoint`.
     steps_between_swaps:
         How often convergence is checked and the batch refilled.
     **optimizer_kwargs:
@@ -459,6 +642,7 @@ def batch_relax(
     """
     torch, ts = _torch_sim()
     atoms_list = _as_list(atoms)
+    fraction = _check_fraction(max_memory_fraction)
     _check_inputs(atoms_list, model)
     if relax_cell and not all(item.pbc.all() for item in atoms_list):
         raise ValueError("relax_cell=True needs fully periodic structures (pbc on all three axes).")
@@ -473,8 +657,8 @@ def batch_relax(
     out: list[Atoms | None] = [None] * len(atoms_list)
     for group in _group_by_pbc(atoms_list):
         members = [atoms_list[i] for i in group]
+        limit, _ = _batch_limit(model, members, autobatcher, fraction)
         state = to_batch_state(members, model)
-        batching = _autobatcher(ts, model, state, autobatcher, in_flight=True)
         final = ts.optimize(
             state,
             model,
@@ -482,14 +666,14 @@ def batch_relax(
             convergence_fn=convergence,
             max_steps=max_steps,
             steps_between_swaps=steps_between_swaps,
-            autobatcher=batching,
+            autobatcher=_torchsim_batcher(ts, model, limit, in_flight=True),
             init_kwargs=init_kwargs or None,
             **step_kwargs,
         )
         converged = convergence(final, None).detach().cpu().numpy()
-        n = final.n_systems
-        positions = _split(final.positions, final.system_idx, n)
-        forces = _split(final.forces, final.system_idx, n)
+        counts = final.n_atoms_per_system.tolist()
+        positions = _split(final.positions, counts)
+        forces = _split(final.forces, counts)
         cells = final.row_vector_cell.detach().cpu().numpy()
         energies = final.energy.detach().cpu().numpy().reshape(-1)
         stress = getattr(final, "stress", None)
@@ -518,6 +702,7 @@ def batch_md(
     ensemble: str = "nvt_langevin",
     seed: int | None = None,
     autobatcher: Any = "auto",
+    max_memory_fraction: float = MEMORY_FRACTION,
     trajectory_reporter: Any = None,
     **integrator_kwargs: Any,
 ) -> list[Atoms]:
@@ -540,6 +725,9 @@ def batch_md(
         torch-sim's units.
     seed:
         Seed for the initial velocities and the Langevin noise.
+    autobatcher, max_memory_fraction:
+        As in :func:`batch_singlepoint`; every structure runs the same number
+        of steps, so batches are packed once and run one after another.
     trajectory_reporter:
         Passed to ``ts.integrate``, e.g.
         ``{"filenames": ["md_0.h5", ...], "state_frequency": 100}``; only for
@@ -553,6 +741,7 @@ def batch_md(
     """
     torch, ts = _torch_sim()
     atoms_list = _as_list(atoms)
+    fraction = _check_fraction(max_memory_fraction)
     _check_inputs(atoms_list, model)
     groups = _group_by_pbc(atoms_list)
     if trajectory_reporter is not None and len(groups) > 1:
@@ -565,10 +754,10 @@ def batch_md(
     out: list[Atoms | None] = [None] * len(atoms_list)
     for group in groups:
         members = [atoms_list[i] for i in group]
+        limit, _ = _batch_limit(model, members, autobatcher, fraction)
         state = to_batch_state(members, model)
         if seed is not None:
             state.rng = seed
-        batching = _autobatcher(ts, model, state, autobatcher, in_flight=False)
         final = ts.integrate(
             state,
             model,
@@ -576,14 +765,14 @@ def batch_md(
             n_steps=steps,
             temperature=temperature_K,
             timestep=timestep_fs * 1e-3,  # torch-sim takes picoseconds
-            autobatcher=batching,
+            autobatcher=_torchsim_batcher(ts, model, limit, in_flight=False),
             trajectory_reporter=trajectory_reporter,
             **integrator_kwargs,
         )
-        n = final.n_systems
-        positions = _split(final.positions, final.system_idx, n)
-        momenta = _split(final.momenta, final.system_idx, n)
-        forces = _split(final.forces, final.system_idx, n)
+        counts = final.n_atoms_per_system.tolist()
+        positions = _split(final.positions, counts)
+        momenta = _split(final.momenta, counts)
+        forces = _split(final.forces, counts)
         cells = final.row_vector_cell.detach().cpu().numpy()
         energies = final.energy.detach().cpu().numpy().reshape(-1)
         moves_cell = ensemble.startswith("npt")

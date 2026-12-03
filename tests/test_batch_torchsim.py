@@ -312,91 +312,214 @@ def test_non_finite_forces_are_kept_not_dropped():
     assert np.isfinite(result.get_potential_energy())
 
 
-def test_gpu_memory_is_measured_once_per_pbc_and_size_range(monkeypatch):
-    """torch-sim's OOM probe takes tens of seconds; repeat calls must reuse it."""
-    import torch_sim.autobatching as autobatching
+class _FakeGPU:
+    """Stands in for timing and memory: ``per_structure[n]`` seconds, ``bytes_per`` each."""
 
-    calls = []
+    def __init__(self, monkeypatch, per_structure=None, *, bytes_per=1.0, free=1e12, oom_at=None):
+        from ase_calculator_kit import batch as batch_module
 
-    def fake_probe(state, model, **kwargs):
-        calls.append(state.n_atoms)
-        return 64
+        self.calls: list[int] = []
+        self.per_structure = per_structure or {}
+        self.bytes_per = bytes_per
+        self.oom_at = oom_at
+        monkeypatch.setattr(batch_module, "_measure", self.measure)
+        monkeypatch.setattr(batch_module, "_free_memory", lambda device: free)
 
-    monkeypatch.setattr(autobatching, "determine_max_batch_size", fake_probe)
+    def measure(self, model, state):
+        n = state.n_systems
+        self.calls.append(n)
+        if self.oom_at is not None and n >= self.oom_at:
+            raise torch.OutOfMemoryError("CUDA out of memory. Tried to allocate 2.00 GiB")
+        per = self.per_structure.get(n, 1.0 / n)  # by default, bigger is always faster
+        return per * n, self.bytes_per * n
+
+
+def _copies(atoms, count):
+    return [atoms.copy() for _ in range(count)]
+
+
+def test_batch_size_is_measured_once_per_pbc_and_size_range(monkeypatch):
+    gpu = _FakeGPU(monkeypatch)
     model = _lj_model()
     small = [_bulk(), _bulk()]
 
     batch_singlepoint(small, model, autobatcher=True)
-    measured = len(calls)
+    measured = len(gpu.calls)
     assert measured > 0
+    batch_singlepoint(small, model, autobatcher=True)
     batch_relax(small, model, autobatcher=True, max_steps=3)
     batch_md(small, model, autobatcher=True, temperature_K=100, steps=2, seed=0)
-    assert len(calls) == measured  # same pbc and sizes: reused, not re-probed
+    assert len(gpu.calls) == measured  # same pbc and sizes: reused
 
-    batch_singlepoint([_cluster()], model, autobatcher=True)  # other pbc
-    assert len(calls) > measured
-    measured = len(calls)
+    batch_singlepoint([_cluster(), _cluster()], model, autobatcher=True)  # other pbc
+    assert len(gpu.calls) > measured
+    measured = len(gpu.calls)
 
     big = _bulk().repeat((2, 1, 1))  # twice the metric: outside the band
-    batch_singlepoint([big], model, autobatcher=True)
-    assert len(calls) > measured
+    batch_singlepoint([big, big], model, autobatcher=True)
+    assert len(gpu.calls) > measured
+    measured = len(gpu.calls)
+
+    batch_singlepoint([big, big], model, autobatcher=True, max_memory_fraction=0.5)
+    assert len(gpu.calls) > measured  # another memory cap is another plan
 
 
-def test_memory_probe_is_capped_at_the_input_and_widened_when_needed(monkeypatch):
-    """A probe to 500 000 atoms took 18 minutes for five UMA structures."""
-    import torch_sim.autobatching as autobatching
-
-    caps: list[int] = []
-    oom_at: dict = {"batches": None}
-
-    def fake_probe(state, model, max_atoms, **kwargs):
-        caps.append(max_atoms)
-        reachable = max(1, max_atoms // state.n_atoms)  # no OOM before the cap
-        return min(reachable, oom_at["batches"] or reachable)
-
-    monkeypatch.setattr(autobatching, "determine_max_batch_size", fake_probe)
+def test_single_structures_and_the_cpu_skip_the_measurement(monkeypatch):
+    gpu = _FakeGPU(monkeypatch)
     model = _lj_model()
-    unit = _bulk()  # 8 atoms
-
-    batch_singlepoint([unit.copy() for _ in range(2)], model, autobatcher=True)
-    assert set(caps) == {1000}  # 4 x 16 atoms, raised to the floor
-    probes = len(caps)
-
-    batch_singlepoint([unit.copy() for _ in range(2)], model, autobatcher=True)
-    assert len(caps) == probes  # fits under the measured floor
-
-    many = [unit.copy() for _ in range(200)]  # 1600 atoms, more than the floor covers
-    batch_singlepoint(many, model, autobatcher=True)
-    assert set(caps[probes:]) == {4 * 1600}  # measured again, wider
-    probes = len(caps)
-    batch_singlepoint(many, model, autobatcher=True)
-    assert len(caps) == probes
-
-    oom_at["batches"] = 10  # the GPU fills up before the cap
-    huge = [unit.copy() for _ in range(1000)]
-    batch_singlepoint(huge, model, autobatcher=True)
-    probes = len(caps)
-    batch_singlepoint(huge, model, autobatcher=True)
-    assert len(caps) == probes  # a wider probe would not be wider: reused
+    batch_singlepoint([_bulk()], model, autobatcher=True)
+    batch_singlepoint(_copies(_bulk(), 5), model)  # "auto" on the CPU: one batch
+    assert gpu.calls == []
 
 
-def test_relaxed_structures_reuse_the_memory_measurement(monkeypatch):
+def test_the_fastest_batch_wins_and_the_input_is_packed_into_it(monkeypatch):
+    gpu = _FakeGPU(monkeypatch, {1: 10.0, 2: 5.0, 4: 3.0, 8: 2.95, 16: 2.8})
+    model = _lj_model()
+    inputs = _copies(_bulk(), 20)
+    for k, atoms in enumerate(inputs):
+        atoms.rattle(0.02, seed=10 + k)
+
+    calls = _count_calls(model)
+    results = batch_singlepoint(inputs, model, autobatcher=True)
+
+    # 8 gained < 3 % over 4, so the doubling stopped; 4 is within 2 % of 8.
+    assert gpu.calls == [1, 2, 4, 8]
+    assert calls == [4] * 5
+    reference = batch_singlepoint(inputs, _lj_model(), autobatcher=False)
+    for got, want in zip(results, reference):
+        assert got.get_potential_energy() == pytest.approx(want.get_potential_energy(), abs=1e-12)
+        np.testing.assert_allclose(got.get_forces(), want.get_forces(), atol=1e-12)
+        np.testing.assert_allclose(got.get_stress(), want.get_stress(), atol=1e-12)
+
+
+def test_the_memory_cap_bounds_the_batch(monkeypatch):
+    model = _lj_model()
+    inputs = _copies(_bulk(), 40)
+
+    gpu = _FakeGPU(monkeypatch, bytes_per=100.0, free=1000.0)  # 70 % -> 700 bytes
+    calls = _count_calls(model)
+    batch_singlepoint(inputs, model, autobatcher=True)
+    assert gpu.calls == [1, 2, 4]  # 8 would need 800 bytes
+    assert max(calls) == 4
+
+    model = _lj_model()
+    gpu = _FakeGPU(monkeypatch, bytes_per=100.0, free=1000.0)
+    calls = _count_calls(model)
+    batch_singlepoint(inputs, model, autobatcher=True, max_memory_fraction=0.3)
+    assert gpu.calls == [1, 2]
+    assert max(calls) == 2
+
+
+def test_out_of_memory_ends_the_measurement_and_other_errors_raise(monkeypatch):
+    model = _lj_model()
+    gpu = _FakeGPU(monkeypatch, oom_at=8)
+    calls = _count_calls(model)
+    batch_singlepoint(_copies(_bulk(), 40), model, autobatcher=True)
+    assert gpu.calls == [1, 2, 4, 8]
+    assert max(calls) == 4
+
+    from ase_calculator_kit import batch as batch_module
+
+    def broken(model, state):
+        raise RuntimeError("an unrelated failure")
+
+    monkeypatch.setattr(batch_module, "_measure", broken)
+    with pytest.raises(RuntimeError, match="unrelated"):
+        batch_singlepoint(_copies(_bulk(), 3), _lj_model(), autobatcher=True)
+
+
+def test_a_plan_is_reused_when_the_fastest_size_was_not_the_last(monkeypatch):
+    gpu = _FakeGPU(monkeypatch, {1: 10.0, 2: 5.0, 4: 3.0, 8: 2.0, 16: 2.05})
+    model = _lj_model()
+    inputs = _copies(_bulk(), 16)
+
+    calls = _count_calls(model)
+    batch_singlepoint(inputs, model, autobatcher=True)
+    assert gpu.calls == [1, 2, 4, 8, 16]  # stopped because 16 holds the input
+    assert calls == [8, 8]
+    gpu.calls.clear()
+    batch_singlepoint(inputs, model, autobatcher=True)
+    assert gpu.calls == []  # 16 was measured, so nothing new to learn
+
+    batch_singlepoint(_copies(_bulk(), 40), model, autobatcher=True)
+    assert gpu.calls  # larger than anything measured: measured again
+
+
+def test_the_measurement_ends_at_the_input_size(monkeypatch):
+    gpu = _FakeGPU(monkeypatch)
+    batch_singlepoint(_copies(_bulk(), 5), _lj_model(), autobatcher=True)
+    assert gpu.calls == [1, 2, 4, 5]
+
+
+def test_relax_and_md_batch_in_flight_under_the_plan(monkeypatch):
+    _FakeGPU(monkeypatch, {1: 1.0, 2: 1.0})  # no gain: one structure per batch
+    model = _lj_model()
+    inputs = _copies(_bulk(), 3)
+    for k, atoms in enumerate(inputs):
+        atoms.rattle(0.1, seed=20 + k)
+
+    calls = _count_calls(model)
+    relaxed = batch_relax(inputs, model, autobatcher=True, fmax=0.01, max_steps=500)
+    assert max(calls) == 1
+    reference = batch_relax(inputs, _lj_model(), autobatcher=False, fmax=0.01, max_steps=500)
+    for got, want in zip(relaxed, reference):
+        assert got.info["converged"] and want.info["converged"]
+        assert got.get_potential_energy() == pytest.approx(want.get_potential_energy(), abs=1e-6)
+
+    calls.clear()
+    frames = batch_md(inputs, model, autobatcher=True, temperature_K=100, steps=3, seed=0)
+    assert len(frames) == 3 and max(calls) == 1
+
+
+def test_relaxed_structures_reuse_the_plan(monkeypatch):
     """A slab's metric follows its bounding box, which relaxation changes."""
-    import torch_sim.autobatching as autobatching
-
-    calls = []
-    monkeypatch.setattr(
-        autobatching, "determine_max_batch_size",
-        lambda state, model, **kwargs: calls.append(state.n_atoms) or 64,
-    )
+    gpu = _FakeGPU(monkeypatch)
     model = _lj_model()
     inputs = [_slab(), _slab()]
     inputs[1].rattle(0.2, seed=7)
 
     relaxed = batch_relax(inputs, model, autobatcher=True, fmax=0.05, max_steps=200)
-    measured = len(calls)
+    measured = len(gpu.calls)
     batch_singlepoint(relaxed, model, autobatcher=True)
-    assert len(calls) == measured
+    assert len(gpu.calls) == measured
+
+
+def test_a_torch_sim_batcher_is_used_as_it_is():
+    model = _lj_model()
+    inputs = _copies(_bulk(), 4)
+    calls = _count_calls(model)
+    batcher = ts.BinningAutoBatcher(
+        model=model, memory_scales_with="n_atoms", max_memory_scaler=17
+    )
+    results = batch_singlepoint(inputs, model, autobatcher=batcher)
+    assert calls == [2, 2]
+    assert all(np.isfinite(r.get_potential_energy()) for r in results)
+
+
+@pytest.mark.parametrize("fraction", [0.0, -0.1, 0.96, 1.0])
+def test_memory_fraction_is_checked(fraction):
+    with pytest.raises(ValueError, match="max_memory_fraction"):
+        batch_singlepoint([_bulk()], _lj_model(), max_memory_fraction=fraction)
+
+
+def test_bins_pack_largest_first_within_the_limit():
+    from ase_calculator_kit.batch import _bins
+
+    assert _bins(np.array([5.0, 3.0, 3.0, 2.0, 1.0]), 6.0) == [[0, 4], [1, 2], [3]]
+    assert _bins(np.array([1.0, 2.0]), None) == [[0, 1]]
+
+
+@pytest.mark.parametrize("scales", ["n_atoms", "n_atoms_x_density"])
+def test_memory_metrics_match_torch_sim(scales):
+    from types import SimpleNamespace
+
+    from ase_calculator_kit.batch import _memory_metrics
+
+    model = SimpleNamespace(memory_scales_with=scales, dtype=torch.float64)
+    for group in ([_bulk(), _bulk().repeat((2, 1, 1))], [_slab(), _slab()], [_cluster()]):
+        state = ts.io.atoms_to_state(group, "cpu", torch.float64)
+        expected = ts.autobatching.calculate_memory_scalers(state, scales)
+        np.testing.assert_allclose(_memory_metrics(group, model), expected, rtol=1e-12)
 
 
 def test_optimizer_settings_reach_init_and_step():

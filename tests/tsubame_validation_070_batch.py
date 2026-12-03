@@ -193,6 +193,12 @@ def check_config(backend: str, label: str, kwargs: dict, structures, ase_extra: 
     model = get_batch_calculator(backend, device=device, **kwargs)
     record["batch_load_s"] = time.perf_counter() - start
     record["settings"] = {k: v for k, v in model.settings.items()}
+    upstream_model = getattr(getattr(model.base, "predictor", None), "model", None)
+    if upstream_model is not None:  # fairchem: the kit's MOLE split (UMA only)
+        split = sum(bool(getattr(m, "_kit_split_mole", False)) for m in upstream_model.modules())
+        record["mole_split_layers"] = split
+        if backend == "uma":
+            check("MOLE split bound to the UMA batch model", split > 0, layers=split)
     start = time.perf_counter()
     calc = get_calculator(backend, device=device, **kwargs, **ase_extra)
     record["ase_load_s"] = time.perf_counter() - start
@@ -349,13 +355,14 @@ def benchmark(backend: str, kwargs: dict, ase_extra: dict, device: str, n_single
     record["ase_mode_log_warmup"] = list(mode_log.lines)
     mode_log.lines.clear()
 
-    # The first batch call measures GPU memory (torch-sim's OOM probe), which
-    # the model then keeps; time it separately from a repeat call.
+    # The first batch call chooses the batch size, which the model then
+    # keeps; time it separately from a repeat call.
     torch.cuda.synchronize()
     start = time.perf_counter()
     batch_singlepoint(slabs, model)
     torch.cuda.synchronize()
     record["batch_singlepoint_first_call_s"] = time.perf_counter() - start
+    record["batch_plans"] = {str(k): v for k, v in (getattr(model, "_kit_batch_plans", None) or {}).items()}
 
     start = time.perf_counter()
     for atoms in slabs:

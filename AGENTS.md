@@ -37,6 +37,12 @@ Replace it after validating upstream retrained CHGNet weights.
 The user-authorized `_matgl_pbc.py` input adapter also makes TensorNet and
 MatGL CHGNet honor each axis of `atoms.pbc`, including when D3 is enabled.
 It retains the upstream full-PBC graph path and never changes model weights.
+The user-authorized `_fairchem_mole.py` (0.7.0) binds a `torch.split` version
+of fairchem-core 2.24.0's `MOLE.forward` to the MOLE layers of the kit's UMA
+batch model only: the same per-system linear maps and weights, without the
+per-slice backward that grew with the number of systems per checkpoint block.
+It is guarded by version and source hash; anything else keeps upstream with a
+warning. Report upstream before relaxing the guard.
 
 ## Repository map
 
@@ -59,6 +65,7 @@ src/ase_calculator_kit/
                      create_batch_model() defaults to BatchNotSupportedError
   backends/mlip/     chgnet.py matgl.py sevennet.py mattersim.py nequip.py fairchem.py
                      matgl_chgnet.py, _matgl_pbc.py (MatGL compatibility adapters)
+                     _fairchem_mole.py (UMA batch MOLE split, version-guarded)
                      orb.py (OrbMol-v2; outside `all` — invariant 11)
                      mace.py (separate environment — invariant 7)
   backends/dft/      vasp.py espresso.py cp2k.py pyscf.py _pyscf_support.py
@@ -193,17 +200,32 @@ These are deliberate design decisions, not oversights.
     included (`_finish` once dropped NaN forces, which surfaced as
     `PropertyNotImplementedError`); every structure is checked before the
     first pbc group runs. A model may refuse structures with no periodic axis
-    (`nonperiodic_error`, MatterSim). With `autobatcher` true the helpers
-    measure GPU memory once with `BinningAutoBatcher` (`_memory_limit` in
-    `batch.py`), capped at 4x the input's atoms (min 1000): torch-sim's
-    500 000-atom probe took 1083 s for five UMA structures on an H100 MIG
-    slice. The limit is cached on the model per pbc and reused within 25 % of
-    the measured metric range (a slab's metric follows its bounding box, so
-    relaxed outputs never match exactly) when the input fits under it in one
-    batch or would not widen the probe; a capped probe's limit is a floor.
-    `ts.optimize` alone would probe two or three times per call. The probe
-    passes both OOM messages and empties the CUDA cache itself because orb's
-    torch-sim 0.6.0 does neither.
+    (`nonperiodic_error`, MatterSim).
+    With `autobatcher` true (`"auto"` on CUDA) the helpers choose the batch
+    size themselves (`_plan_batch` in `batch.py`; user decision for 0.7.0:
+    at most `max_memory_fraction=0.7` of the GPU memory free at that moment).
+    The largest structure runs as 1, 2, 4, ... copies, ending at the input's
+    size, each timed after a warm-up run, until the time per structure stops
+    dropping by 3 %, the next size would pass the cap, OOM (both messages:
+    orb's torch-sim 0.6.0 knows only PyTorch's), or the batch holds the
+    input; the smallest size within 2 % of the fastest wins. The target is
+    throughput, not capacity: past a few dozen slabs the time per structure
+    stops falling while memory keeps growing. Do not go back to torch-sim's
+    probe, which grows to OOM or 500 000 atoms (1083 s for five UMA
+    structures on an H100 MIG slice) and runs two or three times per
+    `ts.optimize` call. The plan is
+    cached on the model per pbc and fraction, reused within 25 % of the
+    measured structure's metric (a slab's metric follows its bounding box,
+    so relaxed outputs never match exactly) when the probe was complete or
+    the input is within 25 % of the largest batch it ran. The metric is
+    torch-sim's formula, computed once on the CPU (`_memory_metrics`; models
+    differ: fairchem declares `n_atoms`, most others `n_atoms_x_density`).
+    Single points call the model directly on first-fit-decreasing bins:
+    `ts.static` with a `BinningAutoBatcher` recomputed the metric on the GPU
+    per call, 1.7 ms per slab, as much as SevenNet's forward pass. Relax and
+    MD hand the limit to torch-sim's `InFlightAutoBatcher` (converged
+    structures leave, waiting ones join) and `BinningAutoBatcher`, which
+    recompute the metric in float32, hence the 1e-4 margin on the limit.
 16. **SevenNet `enable_flash` defaults to `"auto"`** (user decision for 0.7.0):
     FlashTP when CUDA + `flashTP_e3nn` + no cueq/oeq, else e3nn, with one
     warning on CUDA without FlashTP. `True` keeps the strict 0.6.2 checks. A

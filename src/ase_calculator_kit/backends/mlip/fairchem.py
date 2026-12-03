@@ -11,6 +11,7 @@ from ...dispersion import precheck_dispersion_xc, wrap_with_d3
 from ...errors import MissingDependencyError
 from .._batch import load_torchsim
 from ..base import BaseBackend
+from ._fairchem_mole import split_mole_layers
 from ._molecular_state import molecular_calculator_type
 
 if TYPE_CHECKING:  # never imported at runtime - see invariant 3
@@ -283,6 +284,12 @@ class FairChemBackend(BaseBackend):
         - **Stress.** Computed by default except for ``omol``, where it has
           no meaning; ``compute_stress=`` overrides.
 
+        UMA's MOLE layers get the kit's per-system ``torch.split`` (see
+        ``_fairchem_mole``): same weights and arithmetic, without the
+        per-slice backward that made large batches slower per structure.
+        It applies to the audited fairchem-core version only; any other keeps
+        upstream's method and warns.
+
         For ``omol`` (and the ``ft-d4rev`` fine-tune) every structure needs
         integer ``atoms.info["charge"]`` and ``atoms.info["spin"]``
         (multiplicity). The batch helpers read them; a torch-sim state built
@@ -319,6 +326,8 @@ class FairChemBackend(BaseBackend):
             compute_stress=stress,
             **kwargs,
         )
+        # Instance-local, version- and source-guarded (see _fairchem_mole).
+        split_mole_layers(getattr(getattr(base, "predictor", None), "model", base))
         return torchsim.wrap_batch_model(
             base,
             settings={

@@ -265,3 +265,13 @@ def test_molecular_guard_preserves_ase_name_and_mapped_state():
     atoms.info.pop("q")
     with pytest.raises(ValueError, match="requires"):
         calc.get_potential_energy(atoms)
+
+
+def test_mole_split_overlaps_follow_checkpoint_blocks():
+    from ase_calculator_kit.backends.mlip._fairchem_mole import _overlaps
+
+    sizes = [3, 0, 4, 2]  # edges [0,3) [3,3) [3,7) [7,9)
+    assert _overlaps(sizes, 0, 9) == ([0, 2, 3], [3, 4, 2])
+    assert _overlaps(sizes, 2, 4) == ([0, 2], [1, 3])
+    assert _overlaps(sizes, 7, 2) == ([3], [2])
+    assert _overlaps(sizes, 9, 0) == ([], [])
