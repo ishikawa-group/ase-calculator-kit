@@ -212,6 +212,45 @@ path built afterwards in the same process raised
 `both inputs should have same dtype`. When comparing models, run NequIP in a
 process of its own; building it last was not measured.
 
+### UnifyMLIP `model`
+
+`unifymlip` loads a model made with
+[UnifyMLIP](https://github.com/ishikawa-group/unifymlip): one of its pretrained
+models or one you fine-tuned on your own DFT data. `model=` is required and is
+whatever UnifyMLIP accepts.
+
+| `model` | Loads |
+|---|---|
+| `"pbe"` / `"r2scan"` | the pretrained model of that functional in `$UNIFYMLIP_MODELS_DIR` |
+| a model folder | that model (`model_config.json` + `model.safetensors`) |
+| the folder written by `unifymlip.finetune` | its `best_model/` |
+
+```python
+from ase_calculator_kit import get_calculator
+
+atoms.calc = get_calculator("unifymlip", model="ft_model", dispersion=True)
+```
+
+`skin=` (angstrom, default 0) reuses the model's neighbour list during MD;
+other keywords (`dtype=`, `neighbor_backend=`, `kernel_backend=` ...) are
+forwarded to `unifymlip.AutoPotential.from_pretrained`. `device="auto"` is
+passed on unchanged, so UnifyMLIP chooses: a CUDA setup it was tested on, else
+the CPU.
+
+`dispersion=True` follows the functional recorded with the model, because a
+fine-tuned model reproduces whatever its data contained: `PBE`, `PBE+U` and
+`r2SCAN` get their D3 parameters, a functional that already names a dispersion
+term (`PBE+D3(BJ)`, `optB88-vdW` ...) is refused, and any other functional needs
+an explicit `dispersion_xc`. See [the policy table](models.md).
+
+The kit's D3 term (torch-dftd) was compared with UnifyMLIP's former built-in D3
+on two strained crystals (CPU, float64, 14 Å, `"poly"`), as ASE calculator and
+in batch mode: for `PBE` with `bj` and `zero` damping the D3 energies agree to
+within 8e-7 relative and the forces to within 6e-8 eV/Å. For `r2SCAN` they
+differ by 1.5e-4 relative (forces 4e-7 eV/Å), because torch-dftd carries the
+published four-digit parameters (a1 = 0.4948, s8 = 0.7898, a2 = 5.7308) and
+UnifyMLIP used simple-dftd3's eight-digit ones.
+
 ### MatterSim `model`
 
 `1M` (default) is for fast screening, `5M` is more accurate. Keep the checkpoint

@@ -15,6 +15,7 @@ from .mlip import (
     OrbBackend,
     SevenNetBackend,
     TensorNetBackend,
+    UnifyMLIPBackend,
 )
 
 __all__ = [
@@ -31,6 +32,7 @@ __all__ = [
     "OrbBackend",
     "SevenNetBackend",
     "TensorNetBackend",
+    "UnifyMLIPBackend",
     "VaspBackend",
     "PySCFBackend",
     "GPU4PySCFBackend",

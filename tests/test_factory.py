@@ -27,6 +27,7 @@ def test_available_models():
         "sevennet",
         "tensornet",
         "uma",
+        "unifymlip",
         "vasp",
     ]
     assert kit.available_models() == expected
@@ -43,6 +44,7 @@ def test_available_models():
         "sevennet",
         "tensornet",
         "uma",
+        "unifymlip",
     ]
     assert kit.available_dft_calculators() == [
         "cp2k",

@@ -62,6 +62,10 @@ interaction and give wrong energies. So such models reject `dispersion=True`.
 | **UMA** `omc` | OMC25 | PBE+D3 | ✓ yes (D3 included) | ⛔ error (double-counting) |
 | **UMA** `uma-s-1p2p1-ft-r2scan` (omat task only) | MAD-1.6 | r²SCAN (not spin-polarized) | ✗ none | ✅ allowed — D3 `xc=r2scan` |
 | **UMA** `uma-s-1p2p1-ft-d4rev` (omol task only) | OMol25-4M relabelled | ωB97M-D4rev | ✓ yes (D4rev included) | ⛔ error (double-counting) |
+| **UnifyMLIP** `pbe` (recorded functional) | MatPES, or the user's fine-tuning set | PBE | ✗ none | ✅ allowed — D3 `xc=pbe` |
+| **UnifyMLIP** `pbe+u` (recorded functional) | the user's fine-tuning set | PBE+U | ✗ none | ✅ allowed — D3 `xc=pbe` |
+| **UnifyMLIP** `r2scan` (recorded functional) | MatPES, or the user's fine-tuning set | r2SCAN | ✗ none | ✅ allowed — D3 `xc=r2scan` |
+| **UnifyMLIP** `dispersion-included` (any recorded functional that names a dispersion term) | the user's fine-tuning set | e.g. PBE+D3(BJ), PBE+TS, optB88-vdW | ✓ yes (named in the functional) | ⛔ error (double-counting) |
 
 Legend: ✅ allowed (auto `xc`) · ⚠️ unverified (refused by default, override with an
 explicit `dispersion_xc`) · ⛔ always refused (model already includes dispersion).
@@ -177,5 +181,19 @@ future upstream release, for instance — lands there and is refused by default.
   behavior the other two should have. SevenNet has no charge/spin input at all,
   so its molecular modals cannot describe ions or a chosen open-shell state.
   See the README's "Molecular systems" section.
+- **UnifyMLIP is keyed by the functional recorded with the model, not by a
+  model name.** A UnifyMLIP model is whatever the user fine-tuned, so its level
+  of theory follows its data: UnifyMLIP names the functional from the DFT
+  settings (for VASP, from `GGA`, `METAGGA`, `LDAU`, `IVDW` ...) and stores it in
+  the model folder. `get_calculator("unifymlip", model=...)` reads that name
+  after loading the model. `PBE`, `PBE+U` and `r2SCAN` get their D3
+  parameters. A name that carries a dispersion term — `+D2`, `+D3`, `+D3(BJ)`,
+  `+D4`, `+TS`, `+MBD`, a `vdW` functional, a `-V` (VV10) functional — is in
+  the ⛔ tier under the one key `dispersion-included`: the model was fitted to
+  energies that contain dispersion, so it already reproduces it. Any other
+  functional (RPBE, PBEsol, HSE06 ...), and a model folder with no recorded
+  functional, is in the ⚠️ tier and needs an explicit `dispersion_xc`.
+  UnifyMLIP's own `functional=` option is refused here, so the recorded name
+  cannot be replaced.
 - These functional assignments reflect the datasets as of mid-2026; if upstream
   retrains a task at a different level, update both this table and `dispersion.py`.

@@ -15,11 +15,12 @@ recorded in their validation report below. Results:
 | OrbMol | ❌ not supported | graph construction runs through NVIDIA Warp, which has no Metal backend; the legacy edge methods need float64 or refuse a non-CPU device |
 | MACE | ❌ not supported | same float64 problem: loading `mace-mh-1.model` with `map_location="mps"` raises `Cannot convert a MPS Tensor to float64`, with `default_dtype="float32"` as well |
 | UMA / fairchem | ❌ not supported | `fairchem-core` asserts `device in {"cpu", "cuda"}` |
+| UnifyMLIP | ❌ not enabled | not yet measured through this package; `device="auto"` is passed to UnifyMLIP, which picks a CUDA setup it was tested on, else the CPU |
 
 For the MPS-supported backends, `device="auto"` resolves to `mps` on Apple
-Silicon when no CUDA device is present. NequIP, OrbMol, MACE and UMA accept only
-`"cpu"` / `"cuda"`; passing `device="mps"` raises a clear `ValueError`, and
-`device="auto"` falls back to `cpu`.
+Silicon when no CUDA device is present. NequIP, OrbMol, MACE, UMA and UnifyMLIP
+accept only `"cpu"` / `"cuda"`; passing `device="mps"` raises a clear
+`ValueError`, and `device="auto"` falls back to `cpu`.
 
 **Batch mode** (`get_batch_calculator`, 0.7.0) refuses `device="mps"` for every
 backend, and `device="auto"` resolves to `cuda` or `cpu` there: torch-sim's

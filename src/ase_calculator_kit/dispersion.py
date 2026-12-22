@@ -9,7 +9,8 @@ two MUST be kept in sync.
 
 Three tiers (keyed by ``(backend, key)`` where ``key`` is the model's functional
 discriminator — CHGNet model, MatterSim model, NequIP model, OrbMol model,
-SevenNet modal, MACE head, UMA task, or UMA fine-tune name):
+SevenNet modal, MACE head, UMA task, UMA fine-tune name, or the functional
+recorded with a UnifyMLIP model):
 
 1. Allowed   -> a default D3 ``xc`` is known; ``dispersion=True`` wraps the model.
 2. Included  -> dispersion is already in the training functional; always an error.
@@ -182,6 +183,18 @@ _POLICIES: dict[tuple[str, str], DispersionPolicy] = {
         "ωB97M-D4rev",
         "uma-s-1p2p1-ft-d4rev is trained on ωB97M-D4rev, so D4 dispersion is "
         "already in the reference data",
+    ),
+    # UnifyMLIP: the user's own pretrained or fine-tuned model. The key is the
+    # functional UnifyMLIP recorded with the model, in lower case; every name
+    # that carries a dispersion term shares one key (backends/mlip/unifymlip.py).
+    ("unifymlip", "pbe"): _allowed("PBE", "pbe"),
+    ("unifymlip", "pbe+u"): _allowed("PBE+U", "pbe"),
+    ("unifymlip", "r2scan"): _allowed("r2SCAN", "r2scan"),
+    ("unifymlip", "dispersion-included"): _included(
+        "a functional with a dispersion term",
+        "the functional recorded with the model names a dispersion term (for "
+        "example PBE+D3(BJ) or optB88-vdW), so the model already reproduces "
+        "dispersion",
     ),
 }
 

@@ -18,6 +18,7 @@ from .backends import (
     OrbBackend,
     SevenNetBackend,
     TensorNetBackend,
+    UnifyMLIPBackend,
     VaspBackend,
 )
 
@@ -39,6 +40,7 @@ MLIP_BACKENDS: dict[str, type[BaseBackend]] = {
     "mace": MACEBackend,
     "uma": FairChemBackend,
     "fairchem": FairChemBackend,
+    "unifymlip": UnifyMLIPBackend,
 }
 
 #: Public DFT names accepted by :func:`ase_calculator_kit.get_calculator`.

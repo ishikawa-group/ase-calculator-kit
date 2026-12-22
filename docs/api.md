@@ -111,6 +111,7 @@ atoms.calc = get_calculator(
 | `mace` | MLIP (separate environment) | — |
 | `uma` | MLIP | `fairchem` |
 | `esen` | MLIP (OMol25) | — |
+| `unifymlip` | MLIP (your own UnifyMLIP model; installed from its repository) | — |
 | `vasp` | DFT | — |
 | `cp2k` | DFT | — |
 | `qe` | DFT | `espresso`, `quantum-espresso` |
@@ -138,6 +139,7 @@ any extra keywords to the underlying calculator.
 | `orb` | `model="orbmol-v2"`, `precision="float32-high"`, `compile=None` |
 | `mace` | `model="mh-1"`, `head="auto"`, `default_dtype="float64"`, `accelerator="auto"` |
 | `uma` | `model="uma-s-1p2p1"`, `task="auto"` (`omat`, or a fine-tune's only task), `inference_settings="nitro"` (UMA Nitro; see [presets](backends.md#uma-inference_settings)) |
+| `unifymlip` | `model=` (required: `"pbe"`, `"r2scan"`, a model folder or a `finetune` output folder), `skin=0.0` |
 
 ### DFT keyword arguments
 
@@ -163,7 +165,7 @@ from ase_calculator_kit import (
     resolve_calculator_config,
 )
 
-available_mlip_models()     # ['chgnet', 'fairchem', 'mace', 'matgl-chgnet', 'mattersim', 'nequip', 'orb', 'sevennet', 'tensornet', 'uma']
+available_mlip_models()     # ['chgnet', 'fairchem', 'mace', 'matgl-chgnet', 'mattersim', 'nequip', 'orb', 'sevennet', 'tensornet', 'uma', 'unifymlip']
 available_dft_calculators() # ['cp2k', 'espresso', 'gpu4pyscf', 'pyscf', 'qe', 'quantum-espresso', 'vasp']
 available_calculators()     # both of the above; available_models() is an alias
 attach_calculator(atoms, "uma", task="omat")  # sets atoms.calc, returns atoms

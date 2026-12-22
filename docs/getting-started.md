@@ -54,6 +54,15 @@ pip install "ase-calculator-kit[dispersion]"
 > runs fine on 3.13; see [OrbMol (orb-models)](#orbmol-orb-models) for the
 > one-line override.
 
+The `unifymlip` backend has no extra: [UnifyMLIP](https://github.com/ishikawa-group/unifymlip)
+is not on PyPI, and PyPI does not accept an extra that points at a git
+repository. Install it from its repository, next to this package:
+
+```bash
+pip install git+https://github.com/ishikawa-group/unifymlip.git
+pip install "ase-calculator-kit[dispersion]"   # only for dispersion=True
+```
+
 Missing backend packages are reported only when that calculator is requested,
 with the matching extra to install.
 

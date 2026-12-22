@@ -59,6 +59,9 @@ _INSTALL_NOTES = {
 #: ``graph_electrostatics`` while the distribution it builds is named
 #: ``graph_longrange``, so pip refuses the ``graph_electrostatics @ git+...``
 #: spelling ("has inconsistent name") and the bare URL is the form that works.
+#:
+#: ``unifymlip`` is the group's own package for fine-tuning; the ``unifymlip``
+#: backend loads the models it writes.
 _DIRECT_INSTALLS = {
     # FlashTP (SevenNet's fused tensor products) is a CUDA extension compiled
     # against the torch already installed, hence --no-build-isolation; it needs
@@ -71,6 +74,10 @@ _DIRECT_INSTALLS = {
     "graph_longrange": (
         "pip install "
         "git+https://github.com/WillBaldwin0/graph_electrostatics.git@v0.4.0"
+    ),
+    # UnifyMLIP is not on PyPI; the repository is the only source.
+    "unifymlip": (
+        "pip install git+https://github.com/ishikawa-group/unifymlip.git"
     ),
 }
 

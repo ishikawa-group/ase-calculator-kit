@@ -12,6 +12,7 @@ from .mattersim import MatterSimBackend
 from .nequip import NequIPBackend
 from .orb import OrbBackend
 from .sevennet import SevenNetBackend
+from .unifymlip import UnifyMLIPBackend
 
 __all__ = [
     "ESENBackend",
@@ -24,4 +25,5 @@ __all__ = [
     "OrbBackend",
     "SevenNetBackend",
     "TensorNetBackend",
+    "UnifyMLIPBackend",
 ]

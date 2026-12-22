@@ -189,6 +189,7 @@ only positions, cell and numbers; the `batch_*` helpers keep everything.
 | `nequip` | ✅ | `NequIPTorchSimCalc` from the same pinned OAM package |
 | `mace` | ✅ | mace-torch's `MaceTorchSimModel`, in the MACE environment; `accelerator` is `"none"` (default), `"cueq"` or `"oeq"` |
 | `orb` | ✅ | OrbMol-v2, Python 3.12; installs with torch-sim **0.6.0** (see below) |
+| `unifymlip` | ✅ | UnifyMLIP's `UnifyMLIPModel`; `compute_stress=False` skips the strain derivative |
 | `chgnet`, `tensornet`, `matgl-chgnet` | ❌ | upstream ships no torch-sim interface: `BatchNotSupportedError` |
 | `vasp`, `qe`, `cp2k`, `pyscf`, `gpu4pyscf` | ❌ | DFT runs one structure at a time: `BatchNotSupportedError` |
 

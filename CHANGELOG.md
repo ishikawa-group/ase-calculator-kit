@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **`unifymlip` backend.** `get_calculator("unifymlip", model=...)` and
+  `get_batch_calculator("unifymlip", model=...)` load a model pretrained or
+  fine-tuned with [UnifyMLIP](https://github.com/ishikawa-group/unifymlip)
+  through UnifyMLIP's own ASE calculator and torch-sim model. `model=` is
+  required (`"pbe"`, `"r2scan"`, a model folder or a `finetune` output folder).
+  UnifyMLIP is installed from its repository; there is no extra for it.
+- `dispersion=True` for `unifymlip` is keyed by the functional recorded with the
+  model: `PBE`, `PBE+U` and `r2SCAN` get their D3 parameters, a functional that
+  names a dispersion term (`PBE+D3(BJ)`, `PBE+TS`, `optB88-vdW` ...) is refused
+  and cannot be overridden, anything else needs an explicit `dispersion_xc`.
+  Compared with UnifyMLIP's former built-in D3 on two crystals (CPU, float64):
+  `PBE` agrees to within 8e-7 relative in the D3 energy; `r2SCAN` differs by
+  1.5e-4 relative because torch-dftd uses the published four-digit parameters.
+- `device="mps"` is refused for `unifymlip` until it has been measured.
+
 ## 0.7.0
 
 Batched energies, relaxations and MD on torch-sim; SevenNet uses FlashTP
