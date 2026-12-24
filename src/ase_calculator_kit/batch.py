@@ -757,7 +757,8 @@ def batch_relax(
     list of Atoms
         Relaxed copies in input order, with energy, forces and (periodic)
         stress at the final geometry, and ``info["converged"]`` telling
-        whether the structure met ``fmax`` within ``max_steps``.
+        whether the structure met ``fmax`` within ``max_steps`` (never for a
+        structure whose positions became NaN).
     """
     torch, ts = _torch_sim()
     atoms_list = _as_list(atoms)
@@ -806,7 +807,8 @@ def batch_relax(
                 positions=positions[k],
                 cell=cells[k] if relax_cell else None,
             )
-            done.info["converged"] = bool(converged[k])
+            # NaN positions can come with zero forces, which look converged.
+            done.info["converged"] = bool(converged[k] and np.isfinite(positions[k]).all())
             out[index] = done
     return out  # type: ignore[return-value]
 

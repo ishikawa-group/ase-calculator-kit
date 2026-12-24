@@ -60,6 +60,19 @@ runs, the COOH relaxation and the MatterSim search came just before that last
 change and were not repeated. A `batch_md` run of 100 HCOOH structures
 (20 steps, 64 per batch) finished with finite results.
 
+**NaN positions with MatterSim.** 150 rattled Pt(111) + CO slabs were relaxed to
+0.05 eV/Å in at most 100 steps, several times per setting:
+
+| Setting | Ended with NaN positions | of them reported converged |
+|---|---:|---:|
+| 0.7.0, L-BFGS, batch 16 or 150, with or without D3 | 21-24 | all |
+| 0.7.0, FIRE, batch 150 | 44 | not counted |
+| 0.7.1, L-BFGS, `pbc` with or without the slab normal | 18-22 | 0 |
+| 0.7.1, L-BFGS, bare slab | 0 | - |
+
+ASE's L-BFGS with the same model relaxed all 12 failing structures it was given.
+MACE, UMA and SevenNet relaxations in this section stayed finite.
+
 ## 0.7.0 batch mode (TSUBAME4 H100)
 
 Run on 2026-12-04 at commit `239f6b4` with

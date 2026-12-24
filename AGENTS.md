@@ -382,6 +382,15 @@ Three things make this go wrong, and all three have happened here:
   shift would be a new input adapter and needs user authorization. Report
   upstream before relaxing.
 
+- **mattersim batch relaxations can end with NaN positions.** Measured
+  2026-12-25 (mattersim 1.2.5, torch-sim 0.6.2, H100) on 150 rattled Pt(111) +
+  CO slabs: 17-29 ended with every movable atom at NaN under L-BFGS and 42-46
+  under FIRE, with and without D3, at batch 16 and 150, for `pbc` with and
+  without the slab normal, in 0.7.0 as well. The bare slab never did, and ASE's
+  L-BFGS relaxed 12 of 12 failing structures. Cause unknown. The forces then
+  read zero, which passes the force test, so `batch_relax` also asks for finite
+  positions before it reports `info["converged"]` (user decision for 0.7.1).
+
 - **mace-torch's ASE `MACECalculator` stress is wrong for partly periodic
   cells.** Measured 2026-12-04 (mace-torch 0.3.16, MACE-MH-1, CPU) on a Pt36
   slab with O and CO (`fcc111` vacuum 8 Å), `pbc=(True, True, False)`: every

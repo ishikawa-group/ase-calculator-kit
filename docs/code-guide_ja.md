@@ -377,6 +377,7 @@ fairchemの`FairChemModel`、MatterSim、NequIP、MACE、orb）で、このパ�
 3. **FixAtomsを黙って落とさない。** torch-simの`atoms_to_state`はASEの拘束を捨てるので、
    `to_batch_state`が`FixAtoms`をtorch-simの`FixAtoms`へ写し、それ以外の拘束はエラーにします。
    `batch_relax`はtorch-simの既定（エネルギー差1e-3 eV）ではなく、最大力`fmax`で収束を判定します。
+   座標がNaNになった構造は力が0と計算されることがあるので、必ず未収束と返します（0.7.1）。
 
 結果は入力のコピーに付けて返し、NaNもそのまま残します。以前は`_finish`がNaNの力を捨てており、
 `PropertyNotImplementedError`という分かりにくい形で表に出ていました。拘束・charge/spin・モデルが

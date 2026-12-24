@@ -2,8 +2,8 @@
 
 ## 0.7.1
 
-The batch helpers use the largest batch that fits in memory (release
-preparation: 2026-12-25).
+The batch helpers use the largest batch that fits in memory, and NaN positions
+no longer count as converged (release preparation: 2026-12-25).
 
 - **Batches no longer stop at a few structures on a busy node.** 0.7.0 timed
   each batch size and stopped when a doubling was not 3 % faster. A call of
@@ -17,6 +17,12 @@ preparation: 2026-12-25).
 - Each size after the first runs once instead of twice or more when measuring.
   For UMA, which fits 512 slabs of 38 atoms, that measurement took about 13 s
   before a relaxation.
+- **`batch_relax` no longer reports NaN positions as converged.** MatterSim ended
+  some relaxations of CO on Pt(111) with NaN positions and zero forces, which
+  passed the force test; `info["converged"]` is now False for them. The NaN
+  itself is not fixed: relax such structures with `get_calculator("mattersim")`
+  ([Batch mode](docs/batch.md)). Results of 0.7.0 with MatterSim should be
+  checked for NaN positions. SevenNet, MACE and UMA relaxations stayed finite.
 - No change to the API, the models or the energies, forces and stresses beyond
   the usual batch-to-batch rounding.
 

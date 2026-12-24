@@ -203,8 +203,14 @@ messages; with torch-sim directly, pass
 MatterSim's batch model refuses gas-phase molecules (`pbc=False`).
 mattersim 1.2.5's torch-sim wrapper builds their placeholder box itself, and
 for a rattled `molecule("H2O")` it returned a NaN energy where the ASE path
-returns a number. Compute such molecules with `get_calculator("mattersim")`;
-slabs and bulk are unaffected.
+returns a number. Compute such molecules with `get_calculator("mattersim")`.
+
+MatterSim relaxations of slabs with an adsorbate can fail too: 11-19 % of CO on
+Pt(111) ended with NaN positions under L-BFGS and about 30 % under FIRE, while
+the bare slab never did and the ASE path relaxed the same structures normally.
+The cause is not known. Such a structure has `info["converged"]` False since
+0.7.1 (0.7.0 said True, because its forces read zero); relax it again with
+`get_calculator("mattersim")`.
 
 UMA's batch model runs fairchem's mixture-of-linear-experts layers unmerged.
 Upstream cuts every system out of the batch with a slice whose backward pass

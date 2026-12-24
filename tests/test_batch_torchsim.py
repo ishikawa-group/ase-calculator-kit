@@ -96,6 +96,22 @@ def test_relax_honours_fixatoms_and_fmax():
     assert relaxed.info["label"] == "slab"
 
 
+def test_relax_never_reports_nan_positions_as_converged(monkeypatch):
+    """MatterSim gave NaN positions with zero forces, which pass the force test."""
+    optimize = ts.optimize
+
+    def broken(*args, **kwargs):
+        final = optimize(*args, **kwargs)
+        final.positions[final.system_idx == 0] = float("nan")
+        final.forces[final.system_idx == 0] = 0.0
+        return final
+
+    monkeypatch.setattr(ts, "optimize", broken)
+    bad, good = batch_relax([_cluster(), _cluster()], _lj_model(), fmax=0.01, max_steps=2000)
+    assert np.isnan(bad.positions).all() and bad.info["converged"] is False
+    assert np.isfinite(good.positions).all() and good.info["converged"] is True
+
+
 def test_relax_reports_nonconvergence():
     model = _lj_model()
     (result,) = batch_relax([_cluster()], model, fmax=1e-6, max_steps=5)
