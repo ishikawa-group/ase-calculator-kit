@@ -204,49 +204,40 @@ These are deliberate design decisions, not oversights.
     first pbc group runs. A model may refuse structures with no periodic axis
     (`nonperiodic_error`, MatterSim).
     With `autobatcher` true (`"auto"` on CUDA) the helpers choose the batch
-    size themselves (user decision for 0.7.0: at most
-    `max_memory_fraction=0.7` of the GPU memory free at the start of each
-    call): sizes double until a doubling gains less than 3 %, the next size
-    would pass the cap, OOM (both messages: orb's torch-sim 0.6.0 knows only
-    PyTorch's), or the input runs out. Of the sizes within 2 % of the fastest
-    the largest wins (user decision for 0.7.0, replacing the smallest, `_choose`):
-    sizes that close cannot be told apart by one timing on different
-    structures, and SevenNet + D3 settled at 4.50 ms per slab in batches of 32
-    against 4.20 ms in batches of 128, which had timed 1.8 % apart. The cap,
-    not this choice, bounds the memory; a size clearly slower than the fastest
-    is never chosen, however large.
+    size themselves: **the largest that fits** (user decision for 0.7.1), at
+    most `max_memory_fraction=0.7` of the GPU memory free at the start of each
+    call (user decision for 0.7.0). Sizes double until the next would pass the
+    cap, OOM (both messages: orb's torch-sim 0.6.0 knows only PyTorch's), or
+    the input runs out. Do not bring timing back into this choice: 0.7.0
+    stopped when a doubling was not 3 % faster, and a call of 40-90 ms can
+    lose as much again to a busy node, so relaxations could run at 16, 4 or
+    1 structure where 128 fitted
+    (`docs/validation-records.md`, 0.7.1). The largest batch was the fastest for
+    SevenNet, MACE and MatterSim; UMA lost 3 % on slabs and 13 % on 2048
+    ethanol molecules, accepted for a choice that cannot go badly wrong.
     `batch_singlepoint` measures the size on the input itself
     (`_singlepoint_group`): structures, largest first, run in batches of 1, 1,
-    2, 2, 4, 4, ... (warm-up, then timed per metric unit), every result is
-    kept, and the rest is packed at the chosen size, so the search computes
-    nothing twice. Each size is checked against the cap before it runs,
-    scaled from the largest batch whose memory was read (a missing reading
-    never counts as fitting). One size that is not 3 % faster than the
-    fastest so far is forgiven there (each size is timed once, and a larger
-    batch costs nothing because its results are kept); two in a row stop it,
-    and the count carries over to the next call (`misses`). When too few
-    structures are left to time the next size, they run as one batch if no
-    size is pending as slower and they fit; with one pending, the search ends
-    and the rest is packed at the chosen size. The plan records the largest
-    batch run, timed or not (`covered`, `used_at_covered`), so a later
-    similar input reuses it; a later larger one carries on from the largest
-    size measured. Without both, 5 structures ran as 4 + 1 on every call.
-    `batch_relax`/`batch_md` need the size first and time copies of the
-    largest structure (`_plan_batch`). Do not go back to torch-sim's probe,
-    which grows to OOM or 500 000 atoms (1083 s for five UMA structures on an
-    H100 MIG slice) and runs two or three times per `ts.optimize` call. Plans
-    are cached on the model per pbc and fraction (`_reuse_plan`), shared by
-    all helpers, and reused within 25 % of the measured structure's metric (a
-    slab's metric follows its bounding box, so relaxed outputs never match
+    2, 4, ..., every result is kept, and the rest is packed at the largest size
+    that fitted, so the search computes nothing twice. Each size is checked
+    against the cap before it runs, scaled from the largest batch so far.
+    `batch_relax`/`batch_md` need the size first and run copies of the largest
+    structure once per size (`_plan_batch`). Both leave the first call of one
+    structure out of the memory reading: UMA held 1.5 GB in it and 0.1 GB in
+    the next, which on a nearly full GPU would end the search at one. Do not go back to torch-sim's
+    probe, which grows to OOM or 500 000 atoms (1083 s for five UMA structures
+    on an H100 MIG slice) and runs two or three times per `ts.optimize` call.
+    Plans are cached on the model per pbc and fraction (`_reuse_plan`), shared
+    by all helpers, and reused within 25 % of the measured structure's metric
+    (a slab's metric follows its bounding box, so relaxed outputs never match
     exactly) when the search was complete or the input is within 25 % of the
-    largest batch it ran. While the largest size timed was still the fastest
-    with nothing pending, an input up to twice the largest batch run is one
-    batch, if that batch's memory scaled to it fits the cap. Every reuse
-    reads the free memory first (`_free_memory` counts PyTorch's cached
-    blocks and never empties the cache, which would make each call allocate
-    again) and picks among the measured sizes that fit now (`_choose`); the
-    stored plan is not changed, so the chosen size returns when the memory
-    does. The
+    largest batch it ran; a later larger input carries on from there. An input
+    up to twice the largest batch run is one batch, if that batch's memory
+    scaled to it fits the cap; without that, 5 structures would run as 4 + 1
+    on every call. Every reuse reads the free memory first (`_free_memory`
+    counts PyTorch's cached blocks and never empties the cache, which would
+    make each call allocate again) and takes the largest measured size that
+    fits now (`_largest`); the stored plan is not changed, so the size returns
+    when the memory does. The
     metric is torch-sim's formula, computed once on the CPU
     (`_memory_metrics`; models differ: fairchem declares `n_atoms`, most
     others `n_atoms_x_density`). Single points call the model directly:

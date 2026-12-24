@@ -130,10 +130,6 @@ def _resolve_autobatcher(autobatcher: Any, model) -> Any:
 #: Upper bound on the GPU memory a batch may use, as a fraction of the memory
 #: free at the start of each call (user decision for 0.7.0: 70 %).
 MEMORY_FRACTION = 0.7
-#: Keep doubling the batch while the time per structure drops by more than 3 %.
-_GAIN = 0.97
-#: Of the sizes measured, take the largest within 2 % of the fastest.
-_TIE = 1.02
 #: Reuse a measurement for inputs whose largest structure is within 25 %.
 _BAND = 1.25
 _OOM_MESSAGES = ("CUDA out of memory", "Failed to allocate")
@@ -190,54 +186,26 @@ def _free_memory(device) -> float:
     return float(torch.cuda.mem_get_info(device)[0] + cached)
 
 
-def _call(model, state, *, fresh: bool):
-    """One forward pass: the outputs, its seconds, and the GPU bytes it held.
+def _call(model, state):
+    """One forward pass: the outputs and the GPU bytes it held (0 off CUDA).
 
-    ``fresh`` empties PyTorch's cache first, so that what the device lost
-    overall can be counted too; that also sees allocators outside PyTorch
-    (Warp's neighbour lists). Without it only PyTorch's peak is counted, and
-    cached blocks are reused, as they are in a steady run.
+    PyTorch's cache is emptied first, so that what the device lost overall
+    can be counted too; that also sees allocators outside PyTorch (Warp's
+    neighbour lists).
     """
-    import time
-
     import torch
 
-    cuda = model.device.type == "cuda"
-    if cuda:
-        torch.cuda.synchronize(model.device)
-        if fresh:
-            torch.cuda.empty_cache()
-            free_before = torch.cuda.mem_get_info(model.device)[0]
-        base = torch.cuda.memory_allocated(model.device)
-        torch.cuda.reset_peak_memory_stats(model.device)
-    start = time.perf_counter()
+    if model.device.type != "cuda":
+        return model(state), 0.0
+    torch.cuda.synchronize(model.device)
+    torch.cuda.empty_cache()
+    free_before = torch.cuda.mem_get_info(model.device)[0]
+    base = torch.cuda.memory_allocated(model.device)
+    torch.cuda.reset_peak_memory_stats(model.device)
     outputs = model(state)
-    if cuda:
-        torch.cuda.synchronize(model.device)
-    seconds = time.perf_counter() - start
-    if not cuda:
-        return outputs, seconds, 0.0
-    used = torch.cuda.max_memory_allocated(model.device) - base
-    if fresh:
-        used = max(used, free_before - torch.cuda.mem_get_info(model.device)[0])
-    return outputs, seconds, float(used)
-
-
-def _measure(model, state) -> tuple[float, float]:
-    """Seconds of a forward pass after a warm-up one, and the most bytes held.
-
-    The warm-up absorbs allocation, kernel selection and recompilation for a
-    new shape (OrbMol compiles per size).
-    """
-    _, _, used = _call(model, state, fresh=True)
-    best = float("inf")
-    for _ in range(2):
-        _, seconds, again = _call(model, state, fresh=False)
-        used = max(used, again)
-        best = min(best, seconds)
-        if seconds > 0.2:  # long enough that one run is not noise
-            break
-    return best, used
+    torch.cuda.synchronize(model.device)
+    peak = torch.cuda.max_memory_allocated(model.device) - base
+    return outputs, float(max(peak, free_before - torch.cuda.mem_get_info(model.device)[0]))
 
 
 def _is_oom(exc: BaseException) -> bool:
@@ -255,20 +223,17 @@ def _plan_cache(model) -> dict:
     return cache
 
 
-def _choose(measured, budget: float = math.inf):
-    """The entry of ``measured`` to batch at among those that fit ``budget``, or None.
+def _largest(measured, budget: float = math.inf):
+    """The largest entry of ``measured`` that fits ``budget``, or None.
 
-    The largest size within 2 % of the fastest wins (user decision for
-    0.7.0). Sizes that close cannot be told apart by one timing on different
-    structures, and whole calls were as fast or faster in larger batches:
-    SevenNet + D3 took 4.50 ms per slab in batches of 32 and 4.20 ms in
-    batches of 128, which had timed 1.8 % apart. The cap bounds the memory.
+    Size alone decides since 0.7.1 (user decision). 0.7.0 timed the sizes and
+    stopped once a doubling was not 3 % faster, but a call of 40-90 ms can
+    lose as much again to a busy node: the search then ended at 16, 4 or even
+    1 structure where 128 fitted and ran up to seven times faster. The
+    largest batch was the fastest for SevenNet, MACE and MatterSim, and
+    within 3 % (slabs) to 13 % (2048 ethanol molecules) of it for UMA.
     """
-    fitting = [m for m in measured if m[2] <= budget]
-    if not fitting:
-        return None
-    fastest = min(m[1] for m in fitting)
-    return max((m for m in fitting if m[1] <= _TIE * fastest), key=lambda m: m[0])
+    return max((m for m in measured if m[1] <= budget), key=lambda m: m[2], default=None)
 
 
 def _reuse_plan(known: dict | None, rep_metric: float, total: float, budget: float) -> float | None:
@@ -278,60 +243,42 @@ def _reuse_plan(known: dict | None, rep_metric: float, total: float, budget: flo
     measured one. ``budget`` is the cap now, and only sizes measured to fit
     in it are used: a GPU that has filled up since (another model loaded)
     gets a smaller measured size, and one that has emptied again gets the
-    chosen size back. The metric tracks memory, so a limit carries over
+    largest back. The metric tracks memory, so a limit carries over
     unchanged; one structure always fits, as it did when measured.
 
     A complete search gives the size. An incomplete one (the input ran out
-    first) applies to inputs within 25 % of the largest batch it ran. While
-    batching was still paying off at the largest size timed, an input up to
-    twice the largest batch run - the next size the search would try - runs
+    first) applies to inputs within 25 % of the largest batch it ran, and an
+    input up to twice that batch - the next size the search would try - runs
     as one batch, if its memory scaled up from that batch fits the cap.
     Anything else carries on measuring.
     """
-    if known is None:
+    if known is None or not known["rep_metric"] / _BAND <= rep_metric <= known["rep_metric"] * _BAND:
         return None
-    if not known["rep_metric"] / _BAND <= rep_metric <= known["rep_metric"] * _BAND:
-        return None
-    best = _choose(known["measured"], budget)
-    limit = max(best[3] if best else rep_metric, rep_metric) * (1 + 1e-4)
-    if known["complete"]:
+    best = _largest(known["measured"], budget)
+    limit = max(best[2] if best else rep_metric, rep_metric) * (1 + 1e-4)
+    if known["complete"] or total <= limit:
         return limit
-    covered, used = known["covered"], known["used_at_covered"]
-    if covered <= 0 or not known["measured"]:
-        return None
-    if (
-        best is not None
-        and known.get("misses", 0) == 0
-        and best[3] >= max(m[3] for m in known["measured"])
-        and total <= 2 * covered
-        and used * total / covered <= budget
-    ):
-        return max(limit, total * (1 + 1e-4))
+    _, used, covered = _largest(known["measured"])
+    if total <= 2 * covered and used * total / covered <= budget:
+        return total * (1 + 1e-4)
     if total <= covered * _BAND:
         return limit
     return None
 
 
-def _store_plan(cache, key, *, rep_metric, stop, budget, measured, seen=None, misses=0) -> float:
+def _store_plan(cache, key, *, rep_metric, stop, budget, measured) -> float:
     """Store a search and return the metric limit to batch at.
 
-    ``measured`` = [(size, seconds per metric unit, bytes, metric)] of timed
-    batches; ``seen`` = (metric, bytes) of the largest batch whose memory was
-    read, timed or not (the last batch of a short input is not timed, but
-    shows what fits). The limit carries a margin because torch-sim
-    recomputes the metric in the model's dtype (float32 rounding of the
-    largest structure must not exceed it).
+    ``measured`` = [(size, bytes, metric)] of every batch that ran within the
+    cap. The limit carries a margin because torch-sim recomputes the metric
+    in the model's dtype (float32 rounding of the largest structure must not
+    exceed it).
     """
-    best = _choose(measured, budget)
-    limit = max(best[3] if best else rep_metric, rep_metric) * (1 + 1e-4)
-    covered, used_at_covered = 0.0, 0.0
-    for metric, used in [(m[3], m[2]) for m in measured] + ([seen] if seen else []):
-        if metric > covered:
-            covered, used_at_covered = metric, used
+    best = _largest(measured, budget)
+    limit = max(best[2] if best else rep_metric, rep_metric) * (1 + 1e-4)
     cache[key] = {
         "limit": limit, "rep_metric": rep_metric, "complete": stop != "input",
-        "stop": stop, "budget": budget, "covered": covered,
-        "used_at_covered": used_at_covered, "measured": measured, "misses": misses,
+        "stop": stop, "budget": budget, "measured": measured,
     }
     return limit
 
@@ -339,12 +286,12 @@ def _store_plan(cache, key, *, rep_metric, stop, budget, measured, seen=None, mi
 def _plan_batch(model, members: list[Atoms], metrics: np.ndarray, fraction: float) -> float:
     """Batch limit for relaxations and MD, from copies of the largest structure.
 
-    The largest structure of the group is run as 1, 2, 4, ... copies, each
-    timed after a warm-up, until the time per structure stops dropping (by
-    more than 3 %), the next size would pass ``fraction`` of the free GPU
-    memory, or the batch covers the whole input. Single points measure the
-    same thing on the input itself (:func:`_singlepoint_group`), so their
-    measurement costs nothing; this one is paid once per model and pbc.
+    The largest structure of the group is run once as 1, 2, 4, ... copies,
+    reading the memory each time, until the next size would pass ``fraction``
+    of the free GPU memory or the batch covers the whole input. The largest
+    size that fitted is the batch size. Single points measure the same thing
+    on the input itself (:func:`_singlepoint_group`), so their measurement
+    costs nothing; this one is paid once per model and pbc.
     """
     torch, _ = _torch_sim()
     rep_index = int(np.argmax(metrics))
@@ -358,14 +305,17 @@ def _plan_batch(model, members: list[Atoms], metrics: np.ndarray, fraction: floa
         return reused
 
     rep = members[rep_index]
-    measured: list[tuple[int, float, float, float]] = []
+    needed = math.ceil(total / rep_metric - 1e-9)  # this many copies stand for the whole input
+    measured: list[tuple[int, float, float]] = []
     stop = "input"
     copies = 1
     try:
         while True:
             state = to_batch_state([rep] * copies, model)
             try:
-                seconds, used = _measure(model, state)
+                _, used = _call(model, state)
+                if copies == 1:  # the first call also allocates what the model keeps: read again
+                    _, used = _call(model, state)
             except (RuntimeError, MemoryError) as exc:
                 if not _is_oom(exc):
                     raise
@@ -376,17 +326,13 @@ def _plan_batch(model, members: list[Atoms], metrics: np.ndarray, fraction: floa
             if used > budget:
                 stop = "over the memory cap"
                 break
-            measured.append((copies, seconds / (copies * rep_metric), used, copies * rep_metric))
-            if copies * rep_metric >= total:
+            measured.append((copies, used, copies * rep_metric))
+            if copies >= needed:
                 break  # this batch already holds the whole input
-            if len(measured) >= 2 and measured[-1][1] > _GAIN * measured[-2][1]:
-                stop = "no faster"
-                break
             if 2 * used > budget:
                 stop = "next size over the memory cap"
                 break
-            # Double, but end exactly at the input's size rather than past it.
-            copies = min(2 * copies, max(copies + 1, math.ceil(total / rep_metric - 1e-9)))
+            copies = min(2 * copies, needed)
     finally:
         if model.device.type == "cuda":
             torch.cuda.synchronize(model.device)
@@ -414,33 +360,24 @@ def _singlepoint_group(model, members: list[Atoms], autobatcher: Any, fraction: 
     Without batching (or with one structure) everything runs as one batch;
     with a stored plan that applies, the structures are packed and run.
     Otherwise the batch size is measured on the input itself: the
-    structures, largest first, run in batches of 1, 1, 2, 2, 4, 4, ... - the
-    first of each pair warms the size up, the second is timed - and every
+    structures, largest first, run in batches of 1, 1, 2, 4, ... (the first
+    call of a model allocates more, so its memory is not read), and every
     result is kept, so finding the size costs only the small batches at the
-    start. Growth stops as for :func:`_plan_batch`, except that one size
-    which is not 3 % faster than the fastest so far is forgiven: each size is
-    timed once, on different structures, and a larger batch costs nothing
-    here because its results are kept. Each size is checked against the cap
-    before it runs, from the memory of the largest batch so far.
+    start. Each size is checked against the cap before it runs, scaled from
+    the memory of the largest batch so far; the first that does not fit ends
+    the search, and whatever is left is packed at the largest size that did.
 
-    When too few structures are left to time the next size, the rest runs as
-    one batch if batching still paid off at the last size and the rest fits
-    the cap; otherwise the search ends there. Either way the plan records the
-    largest batch that ran, so that a later call on a similar input reuses
-    the plan instead of splitting the same way again. Whatever is left is
-    packed at the chosen size, and the plan is stored for later calls.
+    The plan is stored for later calls. When the input runs out first, a
+    later call on a similar input reuses the plan or carries on from there.
     """
     results: dict[int, tuple] = {}
 
-    def run(indices: list[int], *, timed: str | None = None):
-        """Compute ``indices``; with ``timed`` ("warm" or "steady"), also measure."""
+    def run(indices: list[int], *, measure: bool = False) -> float:
+        """Compute ``indices``; with ``measure``, also return the bytes held."""
         state = to_batch_state([members[k] for k in indices], model)
-        if timed is None:
-            outputs, seconds, used = model(state), 0.0, 0.0
-        else:
-            outputs, seconds, used = _call(model, state, fresh=timed == "warm")
+        outputs, used = _call(model, state) if measure else (model(state), 0.0)
         results.update(zip(indices, _unpack(model, state, outputs)))
-        return seconds, used
+        return used
 
     if _resolve_autobatcher(autobatcher, model) is False or len(members) == 1:
         run(list(range(len(members))))
@@ -459,39 +396,28 @@ def _singlepoint_group(model, members: list[Atoms], autobatcher: Any, fraction: 
         return results
 
     order = np.argsort(-metrics, kind="stable").tolist()
-    measured: list[tuple[int, float, float, float]] = []
-    size, misses = 1, 0
-    seen = [0.0, 0.0]  # (metric, bytes) of the largest batch whose memory was read
+    measured: list[tuple[int, float, float]] = []
+    size = 1
     same_kind = known is not None and known["rep_metric"] / _BAND <= rep_metric <= known["rep_metric"] * _BAND
     if same_kind and known["measured"]:  # an earlier input ran out first: carry on from there
         measured = list(known["measured"])
         size = 2 * max(m[0] for m in measured)
-        misses = known.get("misses", 0)
-        seen = [known["covered"], known["used_at_covered"]]
-
-    def see(metric: float, used: float) -> None:
-        if metric > seen[0]:
-            seen[:] = [metric, used]
-
-    def fits(indices: list[int]) -> bool:
-        """Whether a batch of ``indices`` fits the cap, scaled from the largest batch read."""
-        if math.isinf(budget):
-            return True
-        return seen[0] > 0 and seen[1] * float(metrics[indices].sum()) / seen[0] <= budget
 
     stop, position = "input", 0
+    if not measured:  # a model's first call also allocates what it keeps, so its memory is not read
+        run(order[:1])
+        position = 1
     try:
         while position < len(order):
-            left = order[position:]
-            short = len(left) < 2 * size  # too few left to time this size
-            if short and misses:
-                break  # batching stopped paying: the rest is packed below
-            batch = left if short and fits(left) else order[position:position + size]
-            if seen[0] > 0 and not fits(batch):
-                stop = "next size over the memory cap"
-                break
+            batch = order[position:position + size]
+            batch_metric = float(metrics[batch].sum())
+            if measured:
+                _, used, covered = _largest(measured)
+                if used * batch_metric / covered > budget:
+                    stop = "next size over the memory cap"
+                    break
             try:
-                _, used = run(batch, timed="warm")
+                used = run(batch, measure=True)
             except (RuntimeError, MemoryError) as exc:
                 if not _is_oom(exc) or len(batch) == 1:
                     raise
@@ -501,32 +427,15 @@ def _singlepoint_group(model, members: list[Atoms], autobatcher: Any, fraction: 
             if used > budget:
                 stop = "over the memory cap"
                 break
-            see(float(metrics[batch].sum()), used)
-            timed = order[position:position + size]
-            if len(timed) < size:
-                break  # the rest, if any, is packed below
-            seconds, again = run(timed, timed="steady")
-            position += size
-            batch_metric = float(metrics[batch].sum())
-            per = seconds / float(metrics[timed].sum())
-            fastest = min((m[1] for m in measured), default=float("inf"))
-            measured.append((size, per, max(used, again), batch_metric))
-            see(batch_metric, max(used, again))
-            misses = misses + 1 if per > _GAIN * fastest else 0
-            if misses >= 2:
-                stop = "no faster"
-                break
+            measured.append((len(batch), used, batch_metric))
             size *= 2
     finally:
         if model.device.type == "cuda":
             torch.cuda.synchronize(model.device)
             if stop == "out of memory":
                 torch.cuda.empty_cache()
-    limit = _store_plan(
-        cache, key, rep_metric=rep_metric, stop=stop, budget=budget, measured=measured,
-        seen=tuple(seen), misses=misses,
-    )
-    rest = [k for k in order if k not in results]
+    limit = _store_plan(cache, key, rep_metric=rep_metric, stop=stop, budget=budget, measured=measured)
+    rest = order[position:]
     if rest:
         for chunk in _bins(metrics[rest], limit):
             run([rest[j] for j in chunk])
@@ -697,18 +606,17 @@ def batch_singlepoint(
         in one batch on the CPU. ``True`` chooses it on any device, ``False``
         runs one batch, and a torch-sim ``BinningAutoBatcher`` is used as it
         is. The size is found while computing: the structures, largest
-        first, run in batches of 1, 1, 2, 2, 4, 4, ... (each size warmed up,
-        then timed) until a doubling is less than 3 % faster or would pass
+        first, run in batches of 1, 1, 2, 4, ... until the next size would pass
         ``max_memory_fraction`` of the free GPU memory, and the rest is packed
-        at the fastest size. Every result is kept, so nothing is computed
-        twice. The timings are stored on the model: later calls with the same
-        pbc on structures within 25 % of the measured size are packed at
-        once, and an input that ran out before the search ended carries it on
-        and settles within two or three calls.
+        at the largest size that fitted. Every result is kept, so nothing is
+        computed twice. The sizes are stored on the model: later calls with
+        the same pbc on structures within 25 % of the measured size are packed
+        at once, and an input that ran out before the search ended carries it
+        on and settles within two or three calls.
     max_memory_fraction:
         Upper bound on the GPU memory one batch may use, as a fraction of the
         memory free at the start of each call (0.7 by default, at most 0.95).
-        A stored size that no longer fits gives way to the fastest measured
+        A stored size that no longer fits gives way to the largest measured
         size that does.
 
     Returns
@@ -828,10 +736,10 @@ def batch_relax(
         ``"auto"`` (default), ``True``, ``False`` or a torch-sim
         ``InFlightAutoBatcher``. Without a stored plan (from an earlier call
         on similar structures, single points included) the batch size is
-        chosen first by timing copies of the largest structure in batches of
-        1, 2, 4, ... (a few seconds); then converged structures leave the
-        batch and waiting ones take their place, so the GPU stays full until
-        the last ones.
+        found first by running copies of the largest structure in batches of
+        1, 2, 4, ... until the next would pass ``max_memory_fraction`` (a few
+        seconds, about 13 s for UMA); then converged structures leave the batch and waiting ones
+        take their place, so the GPU stays full until the last ones.
     max_memory_fraction:
         Upper bound on one batch's GPU memory, as a fraction of the memory
         free at the start of the call (0.7 by default, at most 0.95).

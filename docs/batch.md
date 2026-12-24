@@ -80,39 +80,38 @@ fine-tunes, MACE heads, and the D3 policy table. Every helper:
 
 ### Batch size
 
-Bigger batches are faster only up to a point. On an H100 MIG slice, UMA took
-70 ms for one 37-atom slab, 15 ms per slab in a batch of 8 and 12 ms from 32
-on, while its memory kept growing with the batch. The helpers therefore time
-the sizes and, of those within 2 % of the fastest (too close to tell apart in
-one timing), take the largest: SevenNet + D3 ran at 4.50 ms per slab in
-batches of 32 and 4.20 ms in batches of 128, which had timed 1.8 % apart. A
-size clearly slower than the fastest is never taken. Only sizes whose
-measured memory stayed under `max_memory_fraction` of the GPU memory free (0.7 by default, at most 0.95; a single structure
-larger than that still runs, on its own). Sizes double until a doubling gains
-less than 3 %, and each size is checked against the cap before it runs. The
-timings are kept on the model per `pbc`, so later calls with structures within
-25 % of the measured size (relaxed outputs, the next batch of candidates) are
-packed at once. Every call reads the free memory at its start: when another
-model or process has taken some since, the fastest measured size that still
-fits is used, and the chosen size returns once the memory does.
+The helpers use the largest batch that fits in `max_memory_fraction` of the
+GPU memory free (0.7 by default, at most 0.95; a single structure larger than
+that still runs, on its own). Sizes double, reading the memory each time,
+until the next would pass that cap or the input runs out. The sizes are kept
+on the model per `pbc`, so later calls with structures within 25 % of the
+measured size (relaxed outputs, the next batch of candidates) are packed at
+once. Every call reads the free memory at its start: when another model or
+process has taken some since, the largest measured size that still fits is
+used, and the full size returns once the memory does.
+
+Speed does not enter the choice. The GPU is nearly busy from about 32 slabs
+on, so more structures gain little, but the largest batch was also the fastest
+for SevenNet, MACE and MatterSim on an H100 MIG slice. UMA was up to 3 %
+slower at the largest size than at its best one for 38-atom slabs, and 13 %
+for 2048 ethanol molecules; pass a smaller `max_memory_fraction` if that
+matters. Version 0.7.0 timed the sizes and stopped when a larger one was not
+faster; delays on a busy node could end that at a few structures per batch
+([Validation records](validation-records.md#071-batch-size-tsubame4-h100)).
 
 - `batch_singlepoint` finds the size while computing: the structures, largest
-  first, run in batches of 1, 1, 2, 2, 4, 4, ... (the first of each pair warms
-  the size up, the second is timed), every result is kept, and the rest is
-  packed at the chosen size. Finding the size therefore costs only the small
-  batches at the start, and the calculation starts at once. Since a larger
-  batch costs nothing here, one size that is not faster is forgiven; two in a
-  row end the search. When too few structures are left to time the next
-  size, they run as one batch if batching was still paying off and they fit
-  the cap. When the input runs out before the search ends, the next call
-  carries on from there, so repeated calls on the same input settle within
-  two or three calls (five structures: 1 + 1 + 3, then one batch of five).
+  first, run in batches of 1, 1, 2, 4, ..., every result is kept, and the rest is
+  packed at the largest size that fitted. Finding the size therefore costs
+  only the small batches at the start, and the calculation starts at once.
+  When the input runs out before the search ends, the next call carries on
+  from there, so repeated calls on the same input settle within two or three
+  calls (five structures: 1 + 1 + 2 + 1, then 4 + 1, then one batch of five).
   The model is called directly; going through `ts.static` recomputed torch-sim's memory
   metric on the GPU at every call, which cost as much as SevenNet's forward
   pass.
 - `batch_relax` and `batch_md` need the size before they start, so without a
-  stored plan they time copies of the largest structure in batches of 1, 2,
-  4, ... first (a few seconds); a single-point call on the same structures
+  stored plan they first run copies of the largest structure in batches of 1,
+  2, 4, ... (a few seconds; about 13 s for UMA); a single-point call on the same structures
   beforehand makes this unnecessary. `batch_relax` then refills the batch as
   structures converge (torch-sim's `InFlightAutoBatcher` under the chosen
   size), so slow structures do not hold up the rest; `batch_md` packs once,

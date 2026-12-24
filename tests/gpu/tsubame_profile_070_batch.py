@@ -538,9 +538,9 @@ def planner(slabs) -> list[dict]:
             model._kit_batch_plans.update(saved)
             device = torch.device("cuda")
             free = kit_batch._free_memory(device)
-            best = kit_batch._choose(saved[key]["measured"], 0.7 * free)
-            record["held_for_batch_gib"] = best[2] / 2**30
-            held = _hold(free - best[2])
+            best = kit_batch._largest(saved[key]["measured"], 0.7 * free)  # (size, bytes, metric) since 0.7.1
+            record["held_for_batch_gib"] = best[1] / 2**30
+            held = _hold(free - best[1])
             record["held_gib"] = held.numel() / 2**30
             record["held_call"] = _sp_call(model, slabs, parts, autobatcher=True)[0]
             record["held_relax_limit"] = kit_batch._batch_limit(model, slabs[:64], True, 0.7)[0]

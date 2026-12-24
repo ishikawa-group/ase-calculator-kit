@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.1
+
+The batch helpers use the largest batch that fits in memory (release
+preparation: 2026-12-25).
+
+- **Batches no longer stop at a few structures on a busy node.** 0.7.0 timed
+  each batch size and stopped when a doubling was not 3 % faster. A call of
+  40-90 ms can lose as much again to other jobs on the node, so relaxations
+  could settle at 16, 4 or 1 structures where 128 fitted, and stay there for
+  every later call. The size is now chosen from memory alone: it doubles until
+  the next would pass `max_memory_fraction` (still 0.7) of the free GPU memory.
+- This was also the fastest size for SevenNet, MACE and MatterSim. UMA is up to
+  3 % slower than at its best size on slabs and 13 % on 2048 ethanol
+  molecules; a smaller `max_memory_fraction` gives smaller batches.
+- Each size after the first runs once instead of twice or more when measuring.
+  For UMA, which fits 512 slabs of 38 atoms, that measurement took about 13 s
+  before a relaxation.
+- No change to the API, the models or the energies, forces and stresses beyond
+  the usual batch-to-batch rounding.
+
 ## 0.7.0
 
 Batched energies, relaxations and MD on torch-sim; SevenNet uses FlashTP

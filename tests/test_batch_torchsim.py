@@ -314,31 +314,29 @@ def test_non_finite_forces_are_kept_not_dropped():
 
 
 class _FakeGPU:
-    """Stands in for timing and memory: ``per_structure[n]`` seconds, ``bytes_per`` each.
+    """Stands in for the GPU memory: every structure of a batch holds ``bytes_per`` bytes.
 
-    ``calls`` lists the batch size of every warm-up ("fresh") measurement:
-    one per size the planner tries. The model itself still runs.
+    ``calls`` lists the size of every batch whose memory was read. The first
+    read holds ``first_extra`` more, like the first call of a real model.
+    The model itself still runs.
     """
 
-    def __init__(self, monkeypatch, per_structure=None, *, bytes_per=1.0, free=1e12, oom_at=None):
-        from ase_calculator_kit import batch as batch_module
-
+    def __init__(self, monkeypatch, *, bytes_per=1.0, free=1e12, oom_at=None, first_extra=0.0):
         self.calls: list[int] = []
-        self.per_structure = per_structure or {}
         self.bytes_per = bytes_per
+        self.first_extra = first_extra
         self.oom_at = oom_at
         self.free = free  # change it to fill or empty the fake GPU between calls
         monkeypatch.setattr(batch_module, "_call", self.call)
         monkeypatch.setattr(batch_module, "_free_memory", lambda device: self.free)
 
-    def call(self, model, state, *, fresh):
+    def call(self, model, state):
         n = state.n_systems
-        if fresh:
-            self.calls.append(n)
+        self.calls.append(n)
         if self.oom_at is not None and n >= self.oom_at:
             raise torch.OutOfMemoryError("CUDA out of memory. Tried to allocate 2.00 GiB")
-        per = self.per_structure.get(n, 1.0 / n)  # by default, bigger is always faster
-        return model(state), per * n, self.bytes_per * n
+        extra = self.first_extra if len(self.calls) == 1 else 0.0
+        return model(state), self.bytes_per * n + extra
 
 
 def _copies(atoms, count, *, rattle=False):
@@ -349,24 +347,17 @@ def _copies(atoms, count, *, rattle=False):
     return out
 
 
-SLOWING = {1: 10.0, 2: 5.0, 4: 3.0, 8: 2.95, 16: 2.94}  # 8 and 16 gain < 3 %
-KNEE = {1: 10.0, 2: 5.0, 4: 3.0, 8: 2.8, 16: 2.9, 32: 3.1}  # 16 and 32 clearly slower than 8
-
-
 def test_singlepoint_measures_the_batch_size_on_the_input_itself(monkeypatch):
-    gpu = _FakeGPU(monkeypatch, SLOWING)
+    gpu = _FakeGPU(monkeypatch, bytes_per=100.0, free=4000.0)  # cap 2800: 16 fits, 32 not
     model = _lj_model()
     inputs = _copies(_bulk(), 80, rattle=True)
 
     calls = _count_calls(model)
     results = batch_singlepoint(inputs, model, autobatcher=True)
 
-    # Pairs of 1, 2, 4, 8, 16 (warm-up, timed). Neither 8 nor 16 was 3 %
-    # faster than the fastest before it - one miss is forgiven, two stop the
-    # search. 8 and 16 timed within 2 % of each other, too close to tell
-    # apart, and the larger wins, so the other 18 run as 16 + 2.
     assert gpu.calls == [1, 2, 4, 8, 16]
-    assert calls == [1, 1, 2, 2, 4, 4, 8, 8, 16, 16, 16, 2]
+    # One run first without reading its memory, then the largest that fitted for the other 48.
+    assert calls == [1, 1, 2, 4, 8, 16, 16, 16, 16]
     assert sum(calls) == len(inputs)  # nothing computed twice
     reference = batch_singlepoint(inputs, _lj_model(), autobatcher=False)
     for got, want in zip(results, reference):
@@ -379,19 +370,35 @@ def test_singlepoint_measures_the_batch_size_on_the_input_itself(monkeypatch):
     assert calls == [16] * 5 and gpu.calls == [1, 2, 4, 8, 16]  # the plan is reused
 
 
-def test_one_slower_size_is_forgiven(monkeypatch):
-    """Each size is timed once; a noisy 8 must not end the search before 16."""
-    gpu = _FakeGPU(monkeypatch, {1: 10.0, 2: 5.0, 4: 3.0, 8: 3.2, 16: 2.0, 32: 1.99, 64: 1.98})
+@pytest.mark.parametrize(
+    ("n", "free", "sizes", "chosen", "stop"),
+    [
+        (300, 4000.0, [1, 1, 2, 4, 8, 16], 16, "next size over the memory cap"),
+        (300, 1e6, [1, 1, 2, 4, 8, 16, 32, 64, 128, 256, 300], 300, "input"),  # everything fits
+        (5, 1e6, [1, 1, 2, 4, 5], 5, "input"),
+        (300, 100.0, [1, 1], 1, "over the memory cap"),  # one structure always runs
+    ],
+)
+def test_relax_and_md_take_the_largest_batch_that_fits(monkeypatch, n, free, sizes, chosen, stop):
+    """Memory alone decides: in 0.7.0 a slow timing could end the search at one structure.
+
+    The first call holds 2000 bytes more, over half the 2800 cap of the first
+    case: read as one structure's memory, it would end that search at one.
+    """
+    gpu = _FakeGPU(monkeypatch, bytes_per=100.0, free=free, first_extra=2000.0)
     model = _lj_model()
-    batch_singlepoint(_copies(_bulk(), 300), model, autobatcher=True)
-    assert gpu.calls == [1, 2, 4, 8, 16, 32, 64]  # 32 and 64 missed: stop
+    limit, metrics = batch_module._batch_limit(model, _copies(_bulk(), n), True, 0.7)
+    assert gpu.calls == sizes
+    assert limit == pytest.approx(chosen * metrics[0], rel=1e-3)
     (plan,) = model._kit_batch_plans.values()
-    # 16, 32 and 64 all timed within 2 % of the fastest (64): the largest wins.
-    assert plan["stop"] == "no faster" and plan["limit"] == pytest.approx(64 * plan["rep_metric"], rel=1e-3)
+    assert plan["stop"] == stop
+
+    assert batch_module._batch_limit(model, _copies(_bulk(), n), True, 0.7)[0] == limit
+    assert gpu.calls == sizes  # the plan is reused
 
 
 def test_a_plan_serves_every_helper_and_is_kept_per_pbc_size_and_cap(monkeypatch):
-    gpu = _FakeGPU(monkeypatch, SLOWING)
+    gpu = _FakeGPU(monkeypatch, bytes_per=100.0, free=4000.0)
     model = _lj_model()
     inputs = _copies(_bulk(), 80)
 
@@ -423,13 +430,13 @@ def test_single_structures_and_the_cpu_skip_the_measurement(monkeypatch):
 
 
 def test_a_short_remainder_runs_as_one_batch(monkeypatch):
-    """Three left cannot time size 2 (that takes four), so they run together, once."""
+    """Three are left when size 4 is next: they run together."""
     gpu = _FakeGPU(monkeypatch)
     model = _lj_model()
     calls = _count_calls(model)
-    batch_singlepoint(_copies(_bulk(), 5), model, autobatcher=True)
-    assert gpu.calls == [1, 3]
-    assert calls == [1, 1, 3]
+    batch_singlepoint(_copies(_bulk(), 7), model, autobatcher=True)
+    assert calls == [1, 1, 2, 3]
+    assert gpu.calls == [1, 2, 3]  # the first call's memory is not read
 
 
 def test_the_memory_cap_bounds_the_batch(monkeypatch):
@@ -451,31 +458,22 @@ def test_the_memory_cap_bounds_the_batch(monkeypatch):
     assert max(calls) == 2
 
 
-@pytest.mark.parametrize("knee", [False, True])
 @pytest.mark.parametrize("n", [2, 3, 5, 12, 20, 100, 256])
-def test_repeated_inputs_settle_without_measuring_again(monkeypatch, n, knee):
-    """Every input size settles into one partition, with no warm-up runs left.
-
-    Up to 0.7.0's first fix, an input that ran out of structures in the
-    middle of a pair was split the same way on every call (5 as 4 + 1).
-    """
-    gpu = _FakeGPU(monkeypatch, KNEE if knee else None)
+def test_repeated_inputs_settle_without_measuring_again(monkeypatch, n):
+    """Every input that fits settles into one batch, with no measuring left."""
+    gpu = _FakeGPU(monkeypatch)
     model = _lj_model()
     calls = _count_calls(model)
     inputs = _copies(_bulk(), n)
-    partitions, warmups = [], []
+    partitions, measured = [], []
     for _ in range(5):
-        before, fresh = len(calls), len(gpu.calls)
+        before, read = len(calls), len(gpu.calls)
         batch_singlepoint(inputs, model, autobatcher=True)
         partitions.append(calls[before:])
-        warmups.append(gpu.calls[fresh:])
+        measured.append(gpu.calls[read:])
     assert all(sum(p) == n for p in partitions)
-    assert partitions[2] == partitions[3] == partitions[4]
-    assert warmups[3] == warmups[4] == []
-    if not knee or n <= 20:  # still getting faster at every size timed
-        assert partitions[-1] == [n]
-    else:  # once 16 has been timed (62 inputs or more): 8 is the fastest, never past it
-        assert max(partitions[-1]) <= 8
+    assert partitions[2] == partitions[3] == partitions[4] == [n]
+    assert measured[3] == measured[4] == []
 
 
 def test_a_remainder_that_does_not_fit_runs_at_the_current_size(monkeypatch):
@@ -483,9 +481,9 @@ def test_a_remainder_that_does_not_fit_runs_at_the_current_size(monkeypatch):
     gpu = _FakeGPU(monkeypatch, bytes_per=100.0, free=400.0)
     model = _lj_model()
     calls = _count_calls(model)
-    batch_singlepoint(_copies(_bulk(), 5), model, autobatcher=True)
+    batch_singlepoint(_copies(_bulk(), 7), model, autobatcher=True)
     assert gpu.calls == [1, 2]
-    assert calls == [1, 1, 2, 1]
+    assert calls == [1, 1, 2, 2, 1]
 
 
 def test_reused_plans_follow_the_memory_free_now(monkeypatch):
@@ -515,20 +513,20 @@ def test_reused_plans_follow_the_memory_free_now(monkeypatch):
 
 
 def test_carrying_on_checks_the_cap_before_the_next_size(monkeypatch):
-    """A search that ran out of input resumes at 32, but 32 no longer fits."""
+    """A search that ran out of input at 28 resumes at 56, which no longer fits."""
     gpu = _FakeGPU(monkeypatch, bytes_per=100.0, free=1e6)
     model = _lj_model()
-    inputs = _copies(_bulk(), 100)
+    inputs = _copies(_bulk(), 60)
     batch_singlepoint(inputs, model, autobatcher=True)
-    plan = model._kit_batch_plans[((True, True, True), 0.7)]
-    assert plan["stop"] == "input" and max(m[0] for m in plan["measured"]) == 16
+    assert gpu.calls == [1, 2, 4, 8, 16, 28]
+    assert model._kit_batch_plans[((True, True, True), 0.7)]["stop"] == "input"
 
-    gpu.free = 4000.0  # cap 2800: 16 (1600 bytes) fits, 32 (3200) does not
+    gpu.free = 3900.0  # cap 2730: 16 (1600 bytes) fits, 28 (2800) does not
     gpu.calls.clear()
     calls = _count_calls(model)
     batch_singlepoint(inputs, model, autobatcher=True)
-    assert gpu.calls == []  # nothing ran at 32
-    assert max(calls) == 16 and sum(calls) == 100
+    assert gpu.calls == []  # nothing ran at 56
+    assert max(calls) == 16 and sum(calls) == 60
     plan = model._kit_batch_plans[((True, True, True), 0.7)]
     assert plan["stop"] == "next size over the memory cap" and plan["complete"]
 
@@ -542,9 +540,7 @@ def test_out_of_memory_ends_the_measurement_and_other_errors_raise(monkeypatch):
     assert max(calls) == 4 and sum(calls) == 40  # the failed batch ran again, at 4
     assert all(np.isfinite(r.get_potential_energy()) for r in results)
 
-    from ase_calculator_kit import batch as batch_module
-
-    def broken(model, state, *, fresh):
+    def broken(model, state):
         raise RuntimeError("an unrelated failure")
 
     monkeypatch.setattr(batch_module, "_call", broken)
@@ -553,24 +549,18 @@ def test_out_of_memory_ends_the_measurement_and_other_errors_raise(monkeypatch):
 
 
 def test_a_later_larger_input_carries_on_measuring(monkeypatch):
-    gpu = _FakeGPU(monkeypatch, {1: 10.0, 2: 5.0, 4: 3.0, 8: 2.0, 16: 2.05})
+    gpu = _FakeGPU(monkeypatch)
     model = _lj_model()
-    inputs = _copies(_bulk(), 40)
 
     calls = _count_calls(model)
-    batch_singlepoint(inputs, model, autobatcher=True)
-    assert gpu.calls == [1, 2, 4, 8, 10]  # the input ran out at 16, still getting faster
-    assert calls == [1, 1, 2, 2, 4, 4, 8, 8, 10]
+    batch_singlepoint(_copies(_bulk(), 40), model, autobatcher=True)
+    assert calls == [1, 1, 2, 4, 8, 16, 8]  # the input ran out
+    assert gpu.calls == calls[1:]
 
     calls.clear()
     gpu.calls.clear()
-    more = _copies(_bulk(), 80)
-    batch_singlepoint(more, model, autobatcher=True)
-    assert gpu.calls == [16]  # carries on at 16 instead of starting over
-    # 16 is slower than 8, and 48 left cannot time 32: the rest goes at 8.
-    assert calls == [16, 16] + [8] * 6
-    (plan,) = model._kit_batch_plans.values()
-    assert plan["stop"] == "input" and plan["misses"] == 1
+    batch_singlepoint(_copies(_bulk(), 80), model, autobatcher=True)
+    assert gpu.calls == calls == [32, 48]  # carries on at 32 instead of starting over
 
 
 @pytest.mark.parametrize(("bytes_per", "expected"), [(1.0, [5]), (150.0, [4, 1])])
@@ -580,7 +570,7 @@ def test_a_slightly_larger_input_stays_whole_only_under_the_cap(monkeypatch, byt
     model = _lj_model()
     batch_md(_copies(_bulk(), 4), model, autobatcher=True, temperature_K=100, steps=1, seed=0)
     (plan,) = model._kit_batch_plans.values()
-    assert plan["stop"] == "input" and plan["used_at_covered"] == 4 * bytes_per
+    assert plan["stop"] == "input" and plan["measured"][-1][:2] == (4, 4 * bytes_per)
 
     calls = _count_calls(model)
     batch_singlepoint(_copies(_bulk(), 5), model, autobatcher=True)
@@ -588,7 +578,7 @@ def test_a_slightly_larger_input_stays_whole_only_under_the_cap(monkeypatch, byt
 
 
 def test_relax_and_md_batch_in_flight_under_the_plan(monkeypatch):
-    _FakeGPU(monkeypatch, {1: 1.0, 2: 1.1})  # two per batch 10 % slower: one per batch
+    _FakeGPU(monkeypatch, bytes_per=100.0, free=200.0)  # cap 140: one per batch
     model = _lj_model()
     inputs = _copies(_bulk(), 3)
     for k, atoms in enumerate(inputs):

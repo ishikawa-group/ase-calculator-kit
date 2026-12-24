@@ -3,6 +3,63 @@
 Measured agreement behind each release that changed numerics. Older results
 are in [validation history](validation-history.md).
 
+## 0.7.1 batch size (TSUBAME4 H100)
+
+Run on 2026-12-24 and 2026-12-25 on TSUBAME4 `gpu_h` (an NVIDIA H100 MIG
+3g.47gb slice), on shared nodes with load averages of 60 to 170. SevenNet is
+`7net-omni`, `matpes_r2scan`, with D3 and FlashTP. The cap is 70 % of the free
+memory, about 31 GB.
+
+**Cause.** With 0.7.0, 24 repeated searches on four adsorption systems chose 32
+structures or fewer in 14 cases and a single one in 5, although 64 to 256
+fitted. The repeats share processes and nodes, so this is not a failure rate.
+Garbage collection took 0 ms in the slow calls; they coincided with a loaded
+CPU. The effect in full relaxations of 128 structures (time per structure):
+
+| System | Automatic choice (whole input or largest that fits) | 16 | 4 |
+|---|---:|---:|---:|
+| H2O on Cu(211), 27 atoms | 205-243 ms (128) | 277 ms | 732 ms |
+| HCOOH on MgO(001) with a vacancy, 68 atoms | 606-655 ms (64) | 715 ms | 1246 ms |
+
+**Rules compared** on the same 23 timing curves of H2O on Cu(211), as the time
+lost against the fastest size:
+
+| Rule | Mean | Worst |
+|---|---:|---:|
+| 0.7.0: stop when a doubling is not 3 % faster | 16.8 % | 78.9 % |
+| the same, forgiving one slow size | 2.5 % | 34.7 % |
+| time every size, take the fastest | 0.2 % | 5.6 % |
+| largest that fits (0.7.1) | 0 % | 0 % |
+
+**Other models**, time per structure at the largest size against the best one
+(one pass each):
+
+| Model | Structure | Best | Largest that fits |
+|---|---|---:|---:|
+| MACE | 38-atom slab | 8.73 ms (32) | the same |
+| MACE | 98-atom slab | 22.52 ms (16) | the same |
+| MatterSim | 38-atom slab | 1.48 ms (256) | the same |
+| MatterSim | 98-atom slab | 3.83 ms (128) | the same |
+| UMA `oc20` | 38-atom slab | 11.65 ms (64) | 12.04 ms (512) |
+| UMA `oc20` | 98-atom slab | 30.25 ms (64) | 30.67 ms (256) |
+| UMA `omol` | ethanol | 2.88 ms (256) | 3.26 ms (2048) |
+
+**Final code.** Twelve searches in one process on each of four systems all gave
+the same size: 256 (Cu(211), 27 atoms), 128 (two TiO2(110) systems, 40 and 42
+atoms) and 64 (MgO(001), 68 atoms). A search took 6-16 s the first time in a
+process, model warm-up included, and 1-3 s after that. All 432 candidates of
+H2O on Cu(211) relaxed at 256 per batch in 96 s, and all 664 of COOH on
+TiO2(110) at 128 in 363 s; every one converged, with a peak of 25.0 and 21.6 of
+46 GB. On 38-atom Pt(111) + CO slabs the search chose 512 for UMA (about 13 s),
+256 for MatterSim and 32 for MACE. NequIP, eSEN and orb were not measured.
+
+The memory of a model's first call is not read. UMA held 1.5 GB in that call and
+0.1 GB in the next: with a cap of 2.8 GB the search for a relaxation ended at
+one structure when it was read, and at 16 when it was not. Of the final-code
+runs, the COOH relaxation and the MatterSim search came just before that last
+change and were not repeated. A `batch_md` run of 100 HCOOH structures
+(20 steps, 64 per batch) finished with finite results.
+
 ## 0.7.0 batch mode (TSUBAME4 H100)
 
 Run on 2026-12-04 at commit `239f6b4` with
