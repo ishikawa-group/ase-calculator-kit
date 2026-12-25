@@ -198,6 +198,7 @@ class NequIPBackend(BaseBackend):
             },
             d3_xc=d3_xc,
             device=resolved_device,
+            shared_pbc=True,  # nequip up to 0.19.2 expects torch-sim 0.6's (3,) pbc
             dispersion_damping=dispersion_damping,
             dispersion_cutoff=dispersion_cutoff,
             dispersion_cutoff_smoothing=dispersion_cutoff_smoothing,

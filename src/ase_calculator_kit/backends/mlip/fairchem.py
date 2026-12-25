@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import warnings
+from importlib.metadata import PackageNotFoundError, version
 from typing import TYPE_CHECKING, Any
 
 from ase.calculators.calculator import Calculator
 
 from ...device import resolve_device
 from ...dispersion import precheck_dispersion_xc, wrap_with_d3
-from ...errors import MissingDependencyError
+from ...errors import BatchNotSupportedError, MissingDependencyError
 from .._batch import load_torchsim
 from ..base import BaseBackend
 from ._fairchem_mole import split_mole_layers
@@ -19,13 +21,11 @@ if TYPE_CHECKING:  # never imported at runtime - see invariant 3
 
 #: fairchem's named inference presets, checked here rather than upstream.
 #:
-#: ``guess_inference_settings`` validates the name with a bare ``assert``, which
-#: ``python -O`` strips: the typo then reaches ``NAME_TO_INFERENCE_SETTING[...]``
-#: as a ``KeyError`` with no list of what was valid. Checking the name here also
-#: means the error arrives before the checkpoint download. The tuple matches
-#: fairchem-core 2.24's ``NAME_TO_INFERENCE_SETTING``, which is why the ``uma``
-#: extra requires ``>=2.24``: an older install has no ``nitro``, ``multigpu`` or
-#: ``high-precision`` and still accepts the ``turbo`` refused below.
+#: Checking the name here means the error arrives before the checkpoint download.
+#: The names are fairchem-core 2.24's. 2.27 renamed its modes and gave
+#: ``high-precision`` another meaning (Nitro, which has no double backward), so
+#: the kit hands over the settings of 2.24's names instead of the name; both
+#: versions build them with ``inference_settings_<name>()``.
 INFERENCE_SETTINGS = (
     "nitro", "default", "multigpu", "high-precision", "batch", "traineval",
 )
@@ -49,6 +49,94 @@ FINE_TUNED_MODELS = {
     "uma-s-1p2p1-ft-d4rev": "omol",
     "uma-s-1p2p1-ft-r2scan": "omat",
 }
+
+
+class _FallbackPredictor:
+    """A predict unit that changes mode when its fast mode refuses a request.
+
+    fairchem-core up to 2.26 did this by itself; 2.27 raises. Where Nitro
+    cannot run (the GPU, the checkpoint), the next fastest mode on CUDA is
+    ``multigpu``. A model merged for one composition, charge, spin and task
+    cannot take another one, so that change leads to ``batch``, as does the
+    CPU, where merging and compiling cost more than they save. A change is
+    announced and permanent.
+    """
+
+    def __init__(self, load, settings, inference, device: str) -> None:
+        self._load = load
+        self._inference = inference
+        self._on_cuda = device.startswith("cuda")
+        self._refusals = (
+            inference.UMANitroNotSupportedError, inference.MergeMoleConsistencyError,
+        )
+        try:
+            self._unit = load(settings)
+        except self._refusals as exc:
+            self._fall_back(exc)
+
+    def __getattr__(self, name: str) -> Any:
+        if name == "_unit":  # not set yet: do not look it up on itself
+            raise AttributeError(name)
+        return getattr(self._unit, name)
+
+    def _fall_back(self, exc: Exception) -> None:
+        nitro_only = isinstance(exc, self._inference.UMANitroNotSupportedError)
+        name = "multigpu" if nitro_only and self._on_cuda else "batch"
+        warnings.warn(
+            f"{str(exc).splitlines()[0]}. Continuing with inference_settings={name!r}, "
+            "which is slower per step.",
+            stacklevel=2,
+        )
+        self._unit = self._load(getattr(self._inference, f"inference_settings_{name}")())
+
+    def predict(self, *args: Any, **kwargs: Any) -> Any:
+        for _ in range(2):  # nitro -> multigpu -> batch
+            try:
+                return self._unit.predict(*args, **kwargs)
+            except self._refusals as exc:
+                self._fall_back(exc)
+        return self._unit.predict(*args, **kwargs)
+
+
+def _load_predictor(model: str, device: str, inference_settings: Any) -> Any:
+    """Build the predict unit for one of the kit's preset names or a settings object."""
+    from fairchem.core import pretrained_mlip
+    from fairchem.core.units.mlip_unit.api import inference
+
+    def load(settings):
+        return pretrained_mlip.get_predict_unit(
+            model, device=device, inference_settings=settings
+        )
+
+    if not isinstance(inference_settings, str):
+        return load(inference_settings)
+    name = "nitro" if inference_settings == "default" else inference_settings
+    settings = getattr(inference, f"inference_settings_{name.replace('-', '_')}")()
+    if name in ("batch", "traineval"):  # these serve any structure
+        return load(settings)
+    return _FallbackPredictor(load, settings, inference, device)
+
+
+def _check_torch_sim_pair() -> None:
+    """Refuse a fairchem-core and torch-sim that read ``pbc`` differently.
+
+    fairchem-core 2.27 needs the per-system pbc of torch-sim 0.7, older ones
+    the single triple of 0.6. pip installs either pair, and upstream then
+    stops on an ``AssertionError`` without a message or on a tensor shape.
+    """
+    try:
+        fairchem, torch_sim = version("fairchem-core"), version("torch-sim-atomistic")
+    except PackageNotFoundError:  # a source tree without metadata
+        return
+    new_fairchem = tuple(int(part) for part in fairchem.split(".")[:2]) >= (2, 27)
+    new_torch_sim = tuple(int(part) for part in torch_sim.split(".")[:2]) >= (0, 7)
+    if new_fairchem != new_torch_sim:
+        raise BatchNotSupportedError(
+            f"fairchem-core {fairchem} cannot run batches with torch-sim-atomistic "
+            f"{torch_sim}: fairchem-core 2.27 and later need torch-sim 0.7, earlier ones "
+            "0.6. Update both with: pip install -U 'fairchem-core>=2.27,<3' "
+            "'torch-sim-atomistic>=0.7,<0.8'"
+        )
 
 
 class FairChemBackend(BaseBackend):
@@ -156,8 +244,7 @@ class FairChemBackend(BaseBackend):
             name               CUDA Model                  Use for
             ================== ==== ====================== ==================
             ``nitro``          TF32 UMA Nitro kernels      MD and relaxation
-            ``default``        TF32 fairchem's alias of    (same as ``nitro``)
-                                    ``nitro``
+            ``default``        TF32 alias of ``nitro``     (same as ``nitro``)
             ``multigpu``       TF32 merge_mole + compile   ``workers > 1``
             ``high-precision`` FP32 merge_mole + compile   model comparisons
             ``batch``          FP32 unmerged               varying structures
@@ -167,10 +254,13 @@ class FairChemBackend(BaseBackend):
             **The default is UMA Nitro** (since 0.6.3, fairchem-core 2.24):
             a standalone ``uma-s-1p2p1`` model with fused Triton/CuTe kernels
             and CUDA graphs, for one system per call on a CUDA GPU of compute
-            capability 8.x or newer. Where it cannot run — another checkpoint,
-            the CPU, an older GPU, a change of composition, task, charge or
-            spin — fairchem warns and falls back to ``multigpu``, and from there
-            to the unmerged model, so the call still succeeds. ``turbo`` was
+            capability 8.x or newer. fairchem-core 2.27 lists the GPUs it runs
+            on: whole H100, A100, H200, GB200 and GB300, not MIG slices. Where
+            Nitro cannot run (the GPU, another checkpoint), the kit warns and
+            uses ``multigpu``; on the CPU, and after a change of composition,
+            task, charge or spin, ``batch``. The call still succeeds. fairchem
+            did this itself up to 2.26; 2.27 raises, also for an
+            ``InferenceSettings`` object, which is passed on as it is. ``turbo`` was
             removed upstream in 2.24 and is refused here with that advice.
 
             **Nitro and multigpu compute in TF32 on CUDA.** That is reduced
@@ -185,8 +275,8 @@ class FairChemBackend(BaseBackend):
 
             **The fast paths assume a fixed system.** Composition, task, total
             charge and spin must all stay constant, which MD satisfies and a
-            loop over different structures does not. fairchem notices and falls
-            back with a warning, but paying for a Nitro build or a merge and a
+            loop over different structures does not. The kit then falls back
+            with a warning, but paying for a Nitro build or a merge and a
             compile before discarding them is waste: use ``"batch"`` when the
             structures vary.
         dispersion, dispersion_xc:
@@ -233,13 +323,11 @@ class FairChemBackend(BaseBackend):
         resolved_device = resolve_device(device)
 
         try:
-            from fairchem.core import FAIRChemCalculator, pretrained_mlip
+            from fairchem.core import FAIRChemCalculator
         except ImportError as exc:  # pragma: no cover - exercised via tests with mocks
             raise MissingDependencyError("fairchem-core") from exc
 
-        predictor = pretrained_mlip.get_predict_unit(
-            model, device=resolved_device, inference_settings=inference_settings
-        )
+        predictor = _load_predictor(model, resolved_device, inference_settings)
         calculator_type = molecular_calculator_type(FAIRChemCalculator) if task == "omol" else (
             FAIRChemCalculator
         )
@@ -319,6 +407,7 @@ class FairChemBackend(BaseBackend):
 
         molecular = task == "omol"
         stress = (not molecular) if compute_stress is None else bool(compute_stress)
+        _check_torch_sim_pair()
         base = FairChemModel(
             model,
             device=torch.device(resolved_device),

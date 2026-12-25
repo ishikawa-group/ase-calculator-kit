@@ -45,6 +45,26 @@ from .errors import DispersionError
 _MECHANICAL_KEYS = ("energy", "forces", "stress")
 
 
+class _SharedPbcState:
+    """A state as torch-sim 0.6 presented it: ``pbc`` is one ``(3,)`` triple.
+
+    torch-sim 0.7 stores one triple per system. Everything else is read from
+    the wrapped state, which is not changed.
+    """
+
+    def __init__(self, state) -> None:
+        self._state = state
+        self.pbc = state.pbc[0]
+        if bool((state.pbc != self.pbc).any()):
+            raise ValueError(
+                "This model takes one pbc for the whole batch. Run each pbc "
+                "group on its own, as the batch_* helpers do."
+            )
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._state, name)
+
+
 def _check_electronic_state(state) -> None:
     """Refuse a state that carries no explicit, consistent charge and spin.
 
@@ -214,6 +234,7 @@ class KitBatchModel(ModelInterface):
         extras: dict[str, str] | None = None,
         molecule_cell_padding: float | None = None,
         nonperiodic_error: str | None = None,
+        shared_pbc: bool = False,
     ) -> None:
         super().__init__()
         self.base = base
@@ -231,6 +252,9 @@ class KitBatchModel(ModelInterface):
         #: message, by to_batch_state and here: for an upstream torch-sim
         #: interface measured to compute such structures wrongly.
         self.nonperiodic_error = nonperiodic_error
+        #: When set, the upstream interface reads ``state.pbc`` as the single
+        #: triple of torch-sim 0.6 and fails on the per-system one of 0.7.
+        self.shared_pbc = shared_pbc
         self._device = base.device
         self._dtype = base.dtype
         self._memory_scales_with = getattr(base, "memory_scales_with", "n_atoms_x_density")
@@ -258,7 +282,10 @@ class KitBatchModel(ModelInterface):
             _check_electronic_state(state)
         if state.device != self._device:
             state = state.to(self._device)
-        out = dict(self.base(state, **kwargs))
+        base_state = state
+        if self.shared_pbc and state.pbc.ndim == 2:  # torch-sim 0.7
+            base_state = _SharedPbcState(state)
+        out = dict(self.base(base_state, **kwargs))
         if self.d3 is not None:
             extra = self.d3(state, compute_stress=self.compute_stress and "stress" in out)
             for key in _MECHANICAL_KEYS:
@@ -283,6 +310,7 @@ def wrap_batch_model(
     extras: dict[str, str] | None = None,
     molecule_cell_padding: float | None = None,
     nonperiodic_error: str | None = None,
+    shared_pbc: bool = False,
 ) -> KitBatchModel:
     """Combine an upstream torch-sim model with the kit's D3 and state checks."""
     d3 = None
@@ -313,4 +341,5 @@ def wrap_batch_model(
         extras=extras,
         molecule_cell_padding=molecule_cell_padding,
         nonperiodic_error=nonperiodic_error,
+        shared_pbc=shared_pbc,
     )

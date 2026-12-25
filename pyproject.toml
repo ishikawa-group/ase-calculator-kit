@@ -61,15 +61,17 @@ matgl = ["matgl>=4.0.3,<5"]
 sevennet = ["sevenn>=0.13"]
 mattersim = ["mattersim>=1.2,<2"]
 nequip = ["nequip>=0.18,<0.19"]
-uma = ["fairchem-core>=2.24,<3"]
-esen = ["fairchem-core>=2.24,<3"]
+uma = ["fairchem-core>=2.27,<3"]
+esen = ["fairchem-core>=2.27,<3"]
 dispersion = ["torch-dftd>=0.5,<0.6"]
 # Batched single points, relaxations and MD (get_batch_calculator, batch_*).
 # torch-sim is 0.x and has changed runner signatures between minors, so the
-# range stops at the next minor. 0.6.0 is the floor because orb-models 0.7.0
+# range stops at the next minor: 0.8 drops optimize's init_kwargs and
+# integrate's trajectory_reporter. 0.6.0 is the floor because orb-models 0.7.0
 # pins nvalchemi-toolkit-ops<0.4, which only torch-sim 0.6.0 accepts; with
-# every other backend the resolver picks the newest 0.6.x.
-batch = ["torch-sim-atomistic>=0.6,<0.7"]
+# every other backend the resolver picks the newest 0.7.x, which
+# fairchem-core 2.27 needs.
+batch = ["torch-sim-atomistic>=0.6,<0.8"]
 # orb-models is deliberately absent from `all` below too, for a different
 # reason: it pins dm-tree==0.1.8, whose newest wheels are cp312, so an `all`
 # containing it would stop installing on Python 3.13 and 3.14 even though
@@ -89,9 +91,9 @@ all = [
     "sevenn>=0.13",
     "mattersim>=1.2,<2",
     "nequip>=0.18,<0.19",
-    "fairchem-core>=2.24,<3",
+    "fairchem-core>=2.27,<3",
     "torch-dftd>=0.5,<0.6",
-    "torch-sim-atomistic>=0.6,<0.7",
+    "torch-sim-atomistic>=0.6,<0.8",
 ]
 # Development tooling is not a library dependency, so it stays exactly pinned:
 # a ruff bump must not turn CI red on an unrelated pull request.

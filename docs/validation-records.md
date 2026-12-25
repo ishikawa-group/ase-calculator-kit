@@ -3,6 +3,61 @@
 Measured agreement behind each release that changed numerics. Older results
 are in [validation history](validation-history.md).
 
+## 0.7.2 torch-sim 0.7 (TSUBAME4 H100)
+
+Run on 2026-12-25 on TSUBAME4's interactive queue (an NVIDIA H100 MIG slice
+shared with other jobs) with torch-sim 0.7.0 and
+[tsubame_validation_070_batch.py](../tests/gpu/tsubame_validation_070_batch.py):
+the same structures, gates and relaxations as in
+[0.7.0](#070-batch-mode-tsubame4-h100).
+
+| Environment | Packages |
+|---|---|
+| UMA, eSEN, MatterSim, NequIP | torch 2.13.0, nvalchemi-toolkit-ops 0.6.0, fairchem-core 2.27.0, mattersim 1.2.5, nequip 0.18.0, ASE 3.30.0 |
+| SevenNet | torch 2.8.0, nvalchemi-toolkit-ops 0.4.1, sevenn 0.13.0, flashtp-e3nn 0.1.0, ASE 3.30.0 |
+| MACE | torch 2.13.0, nvalchemi-toolkit-ops 0.6.0, mace-torch 0.3.16, ASE 3.28.0 |
+
+| Backend | Configuration | max ΔE (eV/atom) | max ΔF (eV/Å) | max Δσ (eV/Å³) | Relaxed (max ASE fmax) |
+|---|---|---:|---:|---:|---|
+| `sevennet` | 7net-omni `matpes_pbe` + D3 | 9.5e-6 | 1.7e-3 | 7.2e-7 | 5/5 (0.047) |
+| `sevennet` | 7net-omni `mpa` | 9.8e-6 | 1.6e-3 | 6.3e-7 | 5/5 (0.049) |
+| `sevennet` | 7net-omat | 1.0e-5 | 1.8e-3 | 8.3e-7 | 5/5 (0.049) |
+| `uma` | uma-s-1p2p1 `omat` + D3 | 1.8e-5 | 3.0e-3 | 2.0e-6 | 5/5 (0.048) |
+| `uma` | uma-s-1p2p1 `oc20` + D3 (zero) | 1.0e-6 | 1.5e-4 | 1.8e-7 | 5/5 (0.047) |
+| `uma` | uma-s-1p2p1 `omol` | 3.2e-5 | 1.8e-6 | — | 6/6 (0.044) |
+| `esen` | esen-sm-conserving-all-omol | 3.7e-5 | 3.2e-6 | — | 6/6 (0.044) |
+| `mattersim` | 1M + D3 | 3.9e-7 | 3.8e-4 | 1.4e-6 | 3/4 (0.049) |
+| `mattersim` | 5M | 7.8e-7 | 3.7e-4 | 2.1e-6 | 3/4 (0.050) |
+| `nequip` | OAM-L + D3 | 3.8e-7 | 4.4e-5 | 2.1e-7 | 5/5 (0.049) |
+| `mace` | MACE-MH-1 `omat_pbe` + D3 | 7.4e-9 | 3.6e-7 | 2.4e-7 | 5/5 (0.049) |
+| `mace` | MACE-OMOL-0 | 0 | 5.3e-15 | — | 6/6 (0.044) |
+| `mace` | MACE-POLAR-1 (medium) | 2.3e-13 | 5.8e-13 | — | 6/6 (0.044) |
+
+- MatterSim's Pt slab with O and CO did not converge: it ended with NaN
+  positions, the upstream failure recorded for [0.7.1](#071-batch-size-tsubame4-h100),
+  and was reported as not converged.
+- orb was not run: it stays on torch-sim 0.6.0.
+- With torch-sim 0.7.0, fairchem-core 2.24.0 failed on every periodic structure,
+  and with 0.6.2 fairchem-core 2.27.0 failed on every batch.
+
+**UMA's layers on fairchem-core 2.27.0** (`tsubame_profile_070_batch.py --parts
+mole`, 37-atom slabs, time per structure). Energies and forces differ from
+upstream's by no more than a few times upstream's own rerun:
+
+| Structures | Kit's split | Upstream |
+|---:|---:|---:|
+| 8 | 27.0 ms | 26.8 ms |
+| 32 | 19.8 ms | 34.5 ms |
+| 64 | 19.6 ms | 49.2 ms |
+| 128 | 19.2 ms | 49.8 ms |
+
+**UMA's ASE calculators on fairchem-core 2.27.0.** One default calculator took a
+Pt12 slab, the slab with CO, CO alone and the slab again on the MIG slice, where
+fairchem 2.27 has no Nitro. It changed to `"multigpu"` and then to `"batch"`,
+and agreed with a `"batch"` calculator within 2.3e-4 eV/atom and 1.5e-3 eV/Å (`"multigpu"` is TF32), then 1e-7 and 2e-6.
+The slow CPU tests of UMA and eSEN passed (12 of 12; 3 failed before the change).
+**Not run:** Nitro on a whole GPU with 2.27.
+
 ## 0.7.1 batch size (TSUBAME4 H100)
 
 Run on 2026-12-24 and 2026-12-25 on TSUBAME4 `gpu_h` (an NVIDIA H100 MIG

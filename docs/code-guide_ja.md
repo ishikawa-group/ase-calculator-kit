@@ -229,9 +229,12 @@ r²SCANのmodelにPBEのD3を足してしまうので、fine-tuneだけはmodel�
 **0.6.3から既定はUMA Nitroである**（fairchem-core 2.24が必要）。Nitroは
 `uma-s-1p2p1`専用の推論modelで、compute capability 8.x以上のCUDA GPUで1系ずつ
 計算する。使えない要求（別checkpoint、CPU、古いGPU、composition・task・電荷・
-スピンの変更）ではfairchemが`UMA Nitro cannot serve this request`と警告して
-`"multigpu"`に落ち、必要ならさらにmergeしないmodelに落ちる。計算自体は成功する。
-CPUでは常にこの経路になる。`"turbo"`はfairchem-core 2.24で削除されたので、kitも
+スピンの変更）では、kitの`_FallbackPredictor`が警告し、そのcalculatorを別の設定に切り替えるので、
+計算自体は成功する。Nitroが動かないGPUや別checkpointなら`"multigpu"`、CPUやcompositionなどの
+変更なら`"batch"`になる。fairchem-core 2.27のNitroは分割していないH100・A100などだけが対象で、
+TSUBAME4の`gpu_h`（MIG）では動かない（2.24では動いた）。fairchem-core 2.26までは
+fairchem自身が切り替えたが、2.27は例外を出す。2.27は設定名も変えたので、kitは名前ではなく
+`inference_settings_<名前>()`が作る設定を渡し、上の表の意味を保つ。`"turbo"`はfairchem-core 2.24で削除されたので、kitも
 `"nitro"`/`"multigpu"`を案内する`ValueError`で拒否する。
 
 fairchem-core 2.24.0・torch 2.13.0、H100（MIG 3g.47gb）で
@@ -419,7 +422,7 @@ UMAのバッチが大きいほど1構造あたり遅くなるのは、fairchem�
 大きさのゼロテンソルと加算を作るので、力の逆伝播が「ブロック内の系の数×ブロック」で増えます。
 `_fairchem_mole.py`は同じ切り出しを`torch.split`で行い（逆伝播は連結1回）、各系には同じ
 `linear_with_folded_batch`と同じ重みを使います。ユーザーの許可を得た例外で、kitのUMAバッチ
-モデルのMOLEインスタンスだけに付け、fairchem-core 2.24.0と`MOLE.forward`のソースハッシュが
+モデルのMOLEインスタンスだけに付け、fairchem-coreの版（2.24.0か2.27.0）と`MOLE.forward`のソースハッシュが
 一致したときだけ有効です。違えば上流のまま警告します。
 
 MatterSimのbatchモデルは周期軸の無い構造（気相の分子）を拒否します。mattersim 1.2.5の
@@ -431,6 +434,12 @@ Known upstream quirks）。
 上流にtorch-simインターフェースが無いCHGNet・MatGLとDFTは`BatchNotSupportedError`で、
 理由を書いて拒否します。orb-models 0.7.0は`nvalchemi-toolkit-ops<0.4`を固定しているため、
 torch-sim 0.6.0とだけ共存でき、`batch` extraの下限を0.6.0にしているのはこのためです。
+ほかのモデルでは0.7系が入ります。
+
+torch-sim 0.7は周期境界の有無（`state.pbc`）を構造ごとに持ちますが、NequIPのインターフェースは
+全構造で共通の1組しか読めません。`KitBatchModel`は`shared_pbc=True`のとき、共通の1組に見せる
+state（`_SharedPbcState`）を上流モデルに渡します。fairchem-coreは2.27以降が0.7、2.26以前が0.6を
+必要とするので、合わない組み合わせは`_check_torch_sim_pair`が更新のコマンドを示して拒否します。
 
 SevenNetの`enable_flash`は0.7.0から`"auto"`が既定です。CUDAで`flashTP_e3nn`が入っていれば
 FlashTPを使い、無ければe3nnで計算します（CUDAで未導入なら一度だけ警告）。FlashTPはPyPIに無く、

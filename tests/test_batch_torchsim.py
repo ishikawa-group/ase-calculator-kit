@@ -76,7 +76,7 @@ def test_singlepoint_matches_direct_model_calls_and_keeps_order():
             result.get_forces(apply_constraint=False), direct["forces"].numpy(), atol=1e-12
         )
         assert result is not source
-        assert result.info == source.info
+        assert result.info.keys() == source.info.keys()  # ASE 3.30 keeps arrays in there
         assert len(result.constraints) == len(source.constraints)
     assert "stress" not in results[1].calc.results  # no periodic axis
     assert results[2].get_stress().shape == (6,)
@@ -665,15 +665,43 @@ def test_memory_metrics_match_torch_sim(scales):
         np.testing.assert_allclose(_memory_metrics(group, model), expected, rtol=1e-12)
 
 
+def test_a_model_that_needs_one_pbc_gets_one():
+    """torch-sim 0.7 stores pbc per system; NequIP expands one triple."""
+    plain = _lj_model()
+    state = to_batch_state([_slab(), _slab()], plain)
+    before = state.pbc.clone()
+
+    class ExpandsOnePbc(type(plain.base)):
+        def forward(self, given, **kwargs):
+            pbc = given.pbc.unsqueeze(0).expand(given.n_systems, 3)  # as nequip does
+            assert pbc.tolist() == [[True, True, False]] * 2
+            assert torch.equal(given.positions, state.positions)
+            return super().forward(state, **kwargs)
+
+    base = ExpandsOnePbc(
+        sigma=2.3, epsilon=0.05, cutoff=6.0, device=torch.device("cpu"),
+        dtype=torch.float64, compute_stress=True,
+    )
+    model = KitBatchModel(base, settings={}, shared_pbc=True)
+
+    torch.testing.assert_close(model(state)["forces"], plain(state)["forces"])
+    assert torch.equal(state.pbc, before)  # the caller's state keeps its own
+
+    if state.pbc.ndim == 2:  # torch-sim 0.6 cannot hold mixed pbc at all
+        mixed = ts.concatenate_states([state, to_batch_state([_cluster()], plain)])
+        with pytest.raises(ValueError, match="one pbc for the whole batch"):
+            model(mixed)
+
+
 def test_optimizer_settings_reach_init_and_step():
     """ts.optimize gives **kwargs to the step only; init settings must not raise."""
     from ase_calculator_kit.batch import _split_optimizer_kwargs
 
     init, step = _split_optimizer_kwargs(
-        ts, ts.Optimizer.fire, {"dt_start": 0.05, "dt_max": 0.5, "fire_flavor": "vv_fire"}
+        ts, ts.Optimizer.fire, {"dt_start": 0.05, "dt_max": 0.5, "alpha_start": 0.2}
     )
-    assert init == {"dt_start": 0.05, "fire_flavor": "vv_fire"}
-    assert step == {"dt_max": 0.5, "fire_flavor": "vv_fire"}
+    assert init == {"dt_start": 0.05, "alpha_start": 0.2}
+    assert step == {"dt_max": 0.5, "alpha_start": 0.2}
 
     init, step = _split_optimizer_kwargs(ts, ts.Optimizer.bfgs, {"max_step": 0.1})
     assert init == {"max_step": 0.1} and step == {}

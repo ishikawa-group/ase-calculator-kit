@@ -10,7 +10,7 @@ helpers take and return plain ASE ``Atoms`` and run torch-sim underneath::
     energies = [atoms.get_potential_energy() for atoms in relaxed]
 
 They exist because handing ``atoms_list`` straight to ``ts.optimize`` gets
-three things silently wrong, all checked against torch-sim 0.6.2:
+three things silently wrong, all checked against torch-sim 0.6.2 and 0.7.0:
 
 - ASE ``FixAtoms`` constraints are not carried over, so fixed slab layers move;
 - the default convergence test is an energy change of 1e-3 eV, not ``fmax``;
@@ -678,8 +678,8 @@ def _split_optimizer_kwargs(ts, method, kwargs: dict[str, Any]) -> tuple[dict, d
     ``ts.optimize`` hands ``**optimizer_kwargs`` to the step function only, so
     a setting the init function reads (FIRE's ``dt_start``, BFGS's
     ``max_step``/``alpha``, L-BFGS's ``step_size``) would raise. A name both
-    take (FIRE's ``fire_flavor``, ``alpha_start``) goes to both, which keeps
-    them consistent. Unknown names raise with the accepted ones listed.
+    take (FIRE's ``alpha_start``) goes to both, which keeps them consistent.
+    Unknown names raise with the accepted ones listed.
     """
     if not kwargs:
         return {}, {}

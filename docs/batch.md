@@ -31,6 +31,11 @@ SevenNet's FlashTP kernels are used automatically on CUDA when installed
 cannot be an extra; build it once against the installed torch — see
 [SevenNet FlashTP](backends.md#sevennet-flashtp-enable_flash).
 
+torch-sim 0.7 is the version to use (every backend except `orb`).
+UMA and eSEN need it: fairchem-core 2.27, which their extras require since 0.7.2,
+cannot read torch-sim 0.6, and 2.24-2.26 cannot read 0.7. The kit refuses a
+pair that does not match and names the command that updates both.
+
 ## Quickstart
 
 ```python
@@ -164,7 +169,7 @@ for five UMA structures on an H100 MIG slice) and runs two or three times per
 `ts.optimize` call; the `batch_*` helpers choose the size in seconds instead.
 
 Passing `atoms_list` to `ts.optimize` directly gets three things silently
-wrong (torch-sim 0.6.2):
+wrong (torch-sim 0.6.2 and 0.7.0):
 
 | What | Plain torch-sim | `to_batch_state` / `batch_*` |
 |---|---|---|
@@ -192,7 +197,7 @@ only positions, cell and numbers; the `batch_*` helpers keep everything.
 | `vasp`, `qe`, `cp2k`, `pyscf`, `gpu4pyscf` | ❌ | DFT runs one structure at a time: `BatchNotSupportedError` |
 
 `orb-models` 0.7.0 pins `nvalchemi-toolkit-ops<0.4`, and torch-sim 0.6.1+
-requires `>=0.4`. The `batch` extra therefore admits torch-sim 0.6.0, and
+requires `>=0.4`. The `batch` extra therefore still admits torch-sim 0.6.0, and
 `pip install "ase-calculator-kit[orb,batch]"` resolves to it. torch-sim 0.6.0's
 memory probe recognises only PyTorch's "CUDA out of memory", so with OrbMol a
 plain `ts.optimize(..., autobatcher=True)` can stop on Warp's
@@ -221,7 +226,7 @@ same weights and arithmetic per system, and 13 ms per slab from 32 up to 256.
 Its results differ from upstream's as much as upstream's differ from a rerun
 of themselves (forces: up to 1.2e-3 against 9.2e-4 eV/Å; GPU scatter-adds are
 not deterministic). It applies to
-fairchem-core 2.24.0, whose source it checks; any other version keeps
+fairchem-core 2.24.0 and 2.27.0, whose source it checks; any other version keeps
 upstream's layer and warns.
 
 `device="mps"` is refused in batch mode until a batch run on Apple Silicon has

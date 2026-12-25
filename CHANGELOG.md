@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.7.2
+
+Batch mode runs on torch-sim 0.7 (release preparation: 2026-12-25).
+
+- **The `batch` and `all` extras admit torch-sim 0.7** (`>=0.6,<0.8`), and new
+  installations get 0.7.0. Update an existing one with
+  `pip install -U "ase-calculator-kit[all]" "torch-sim-atomistic>=0.7,<0.8"`.
+  orb-models still needs 0.6.0. torch-sim 0.8 removes arguments the helpers use and stays
+  outside the range.
+- **UMA and eSEN batches work with fairchem-core 2.27.** It needs torch-sim 0.7,
+  but its default install does not say so: with 0.6 every batch stopped on an
+  `AssertionError` without a message. fairchem-core 2.24-2.26 need 0.6 in turn.
+  The `uma`, `esen` and `all` extras therefore require `fairchem-core>=2.27,<3`
+  (`constraints.txt` pins 2.27.0 with torch-sim 0.7.0), and a pair that cannot
+  work is refused with the command that fixes it.
+- **UMA calculators work again with fairchem-core 2.27.** It raises where earlier
+  versions changed to another mode: on the CPU, on GPUs without Nitro, for a
+  checkpoint other than `uma-s-1p2p1`, and when one calculator meets another
+  composition, charge or spin (a slab, then the slab with an adsorbate).
+  `get_calculator("uma")` stopped there. The kit now warns and changes to
+  `"multigpu"` where Nitro cannot run, and to `"batch"` for another system. 2.27
+  also renamed its modes; the kit's names keep their meaning, and
+  `"high-precision"` stays the FP32 model without Nitro.
+- With fairchem-core 2.27, Nitro runs on whole H100, A100, H200, GB200 and GB300
+  GPUs only. MIG slices, where 2.24 ran it, use `"multigpu"`.
+- The faster UMA layers for large batches also apply to fairchem-core 2.27.0,
+  whose source for them is the same as in 2.24.0.
+- **NequIP works with torch-sim 0.7.** torch-sim now stores the periodic flags
+  per structure, which nequip up to 0.19.2 cannot read. The kit hands it the
+  single set it expects, and refuses a batch that mixes different flags; the
+  `batch_*` helpers never build one.
+- **torch-sim 0.7 fixes its L-BFGS.** 0.6 used history from regions of negative
+  curvature and could step uphill, so `batch_relax(optimizer="lbfgs")` may take
+  another path and end in another minimum than before. Energies, forces and
+  stresses of a given structure are unchanged.
+
 ## 0.7.1
 
 The batch helpers use the largest batch that fits in memory, and NaN positions

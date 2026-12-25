@@ -397,7 +397,7 @@ so it must be set when the calculator is created, not afterwards.
 | `inference_settings` | on CUDA | model | Use for |
 |---|:--:|---|---|
 | `"nitro"` (default) | TF32 | UMA Nitro kernels + CUDA graphs | MD and relaxation — one system, many steps |
-| `"default"` | TF32 | fairchem's alias of `"nitro"` | — |
+| `"default"` | TF32 | alias of `"nitro"` | — |
 | `"multigpu"` | TF32 | `merge_mole` + `compile` | multi-worker inference (`workers > 1`) |
 | `"high-precision"` | FP32 | `merge_mole` + `compile` | model comparisons, Hessians |
 | `"batch"` | FP32 | unmerged | many different structures |
@@ -413,11 +413,16 @@ atoms.calc = get_calculator("uma", task="omat", inference_settings="batch")
 Nitro is a standalone inference model for `uma-s-1p2p1` — the kit's default
 checkpoint — with fused Triton/CuTe kernels and CUDA graphs, for one system per
 call on a CUDA GPU of compute capability 8.x or newer. When it cannot serve a
-request (another checkpoint, the CPU, an older GPU, a change of composition,
-task, charge or spin), fairchem logs `UMA Nitro cannot serve this request` and
-runs `"multigpu"` instead, falling further back to the unmerged model if
-needed. The call still succeeds; on the CPU every UMA calculator takes this
-path. `"turbo"` was removed in fairchem-core 2.24 and is refused here with a
+request, the kit warns and changes that calculator to another mode for good, so
+the call still succeeds: to `"multigpu"` where Nitro cannot run (the GPU, another
+checkpoint), and to `"batch"` on the CPU and after a change of composition, task,
+charge or spin. fairchem-core 2.27 lists the GPUs Nitro runs on: whole H100
+(132 SMs), A100 (108 SMs), H200, GB200 and GB300. A MIG slice of an H100, such as
+TSUBAME4's `gpu_h`, is not among them, and 2.24 ran Nitro there. fairchem-core
+changed modes itself up to 2.26, while 2.27 raises, which stopped such
+calculators in 0.7.1 and earlier. An `InferenceSettings` object is passed on as it is and still raises.
+fairchem-core 2.27 also renamed its modes (`md`, `single_point`, ...); the names
+in the table keep their meaning here. `"turbo"` was removed in fairchem-core 2.24 and is refused here with a
 pointer to `"nitro"` / `"multigpu"`.
 
 Measured with fairchem-core 2.24.0 and torch 2.13.0 on an H100 (MIG 3g.47gb)
@@ -459,7 +464,7 @@ precision into other calculators sharing the process. On CPU it does nothing.
 
 **The fast paths assume the system never changes.** Composition, task, total
 charge and spin must all stay fixed — true of an MD trajectory, false of a loop
-over structures. fairchem notices and falls back with a warning. Nothing is
+over structures. The kit then falls back with a warning. Nothing is
 wrong when you see that, but a Nitro build or a merge and a compile were paid
 for and thrown away: pass `inference_settings="batch"` when the structures
 vary. With fairchem-core 2.22 on CPU that was 18.8 s per single point against
@@ -563,7 +568,7 @@ Also selectable with `model=`: `esen-sm-direct-all-omol` and
 `esen-md-direct-all-omol`. Direct models predict forces separately and should
 not be assumed to conserve energy. All three use `task="omol"` only and reject
 additional D3: OMol25's omegaB97M-V/def2-TZVPD reference already includes VV10.
-They use fairchem-core 2.24+, with `inference_settings="batch"` by default,
+They use fairchem-core 2.27+, with `inference_settings="batch"` by default,
 CPU/CUDA devices, and Hugging Face `facebook/OMol25` access. No MPS support is
 claimed. `[esen]` is an alias for the same dependency as `[uma]`, already in
 `[all]`; it adds no conflicting stack. Legacy eSEN-30M-OMat remains unsupported.

@@ -38,7 +38,7 @@ The user-authorized `_matgl_pbc.py` input adapter also makes TensorNet and
 MatGL CHGNet honor each axis of `atoms.pbc`, including when D3 is enabled.
 It retains the upstream full-PBC graph path and never changes model weights.
 The user-authorized `_fairchem_mole.py` (0.7.0) binds a `torch.split` version
-of fairchem-core 2.24.0's `MOLE.forward` to the MOLE layers of the kit's UMA
+of fairchem-core's `MOLE.forward` (identical in 2.24.0 and 2.27.0) to the MOLE layers of the kit's UMA
 batch model only: the same per-system linear maps and weights, without the
 per-slice backward that grew with the number of systems per checkpoint block.
 It is guarded by version and source hash; anything else keeps upstream with a
@@ -371,6 +371,18 @@ Three things make this go wrong, and all three have happened here:
   plus a GPU re-validation. `tests/gpu/tsubame_validation_070_batch.py` refuses
   to run `nequip` together with anything else.
 
+- **torch-sim 0.7 made `state.pbc` per system, and upstream wrappers disagree
+  on it.** Read and run on an H100, 2026-12-25. nequip up to 0.19.2 does
+  `pbc.unsqueeze(0).expand(n_systems, 3)`, which raises on the new shape;
+  `KitBatchModel(shared_pbc=True)` shows it one triple (`_SharedPbcState`).
+  When nequip learns the new shape, make its flag depend on the version.
+  fairchem-core 2.24-2.26 need 0.6: they also hand that one triple to
+  torch-sim's own `pbc_wrap_batched`, which 0.7 refuses, so no adapter of the
+  state helps. fairchem-core 2.27 needs 0.7 and fails on 0.6 with a bare
+  `AssertionError`; only its `torchsim` extra declares that. The kit refuses the
+  wrong pair (`_check_torch_sim_pair`). sevenn 0.13, mattersim 1.2.5 and
+  mace-torch read both shapes.
+
 - **mattersim's torch-sim wrapper computes NaN for some molecules.** Measured
   2026-12-04 (mattersim 1.2.5, H100): for a rattled `molecule("H2O")` with
   `pbc=False`, `TorchSimWrapper` (which builds its own placeholder box and
@@ -407,21 +419,23 @@ Three things make this go wrong, and all three have happened here:
 - **UMA's default is Nitro, which is TF32; `"high-precision"` is the FP32
   path.** Since 0.6.3 (fairchem-core 2.24) the kit passes `"nitro"`, and
   fairchem's own `"default"` is an alias of it. Nitro runs only `uma-s-1p2p1`
-  on CUDA capability 8.x+ for a fixed composition/task/charge/spin; anything
-  else falls back with a warning to `"multigpu"` (merge_mole + compile in TF32,
-  turbo's former settings) and then to the unmerged model, so CPU runs always
-  take the fallback. Up to 0.6.2 TF32 stayed opt-in because this package exists
-  to compare models (turbo bought 5 % for 0.137 meV/atom on an H100); the user
+  on CUDA capability 8.x+ (2.27: only on a list of whole GPUs, no MIG slice) for a
+  fixed composition/task/charge/spin; otherwise `_FallbackPredictor` warns and
+  changes for good, to `"multigpu"` where Nitro cannot run and to `"batch"` on the
+  CPU or for another system. fairchem-core did this itself up to 2.26; 2.27 raises
+  instead, and renamed its modes: there `"high-precision"` selects Nitro at FP32
+  level, so the kit passes the settings built by `inference_settings_<name>()`,
+  which both versions have, and not the name. Up to 0.6.2 TF32 stayed opt-in
+  because this package exists to compare models (turbo bought 5 % for 0.137 meV/atom on an H100); the user
   chose Nitro as the default for 0.6.3, so the docs now send comparisons and
   Hessians (Nitro has no double backward) to `"high-precision"`. Do not quietly
   revert either way. `"turbo"` was removed upstream and is refused before
   import with a pointer to `nitro`/`multigpu`. The preset names are validated
-  in `backends/mlip/fairchem.py` because upstream checks them with a bare
-  `assert`, which `python -O` strips; keep that tuple equal to fairchem's
-  `NAME_TO_INFERENCE_SETTING`. Prove Nitro engaged by
+  in `backends/mlip/fairchem.py` before the checkpoint download; they are
+  fairchem-core 2.24's names, which the kit keeps. Prove Nitro engaged by
   `calc.predictor.inference_settings.nitro` and the model class
   `UMANitroModel` (`tests/gpu/tsubame_validation_063_nitro.py`), not by the
-  returned numbers.
+  returned numbers. (fairchem 2.27 keeps Nitro in `calc.predictor._nitro`.)
 
 - **UMA fine-tunes key the D3 policy by model name, not task.**
   `uma-s-1p2p1-ft-r2scan` (`omat` only, r²SCAN, not spin-polarized) and

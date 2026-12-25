@@ -2,6 +2,8 @@
 
 Usage: python tests/gpu/tsubame_validation_063_nitro.py --output /absolute/temp/nitro
 
+With fairchem-core 2.27 use a whole GPU: Nitro no longer runs on a MIG slice.
+
 Runs one fixed trajectory (rattled fcc Cu, ``task="omat"``) through the kit's
 default and the other fast presets, with ``"high-precision"`` (FP32
 merge_mole + compile) as the reference, and reports first-step time, steady
@@ -50,9 +52,10 @@ def _frames(repeat: int) -> list:
 
 def _model_kind(calc) -> dict:
     predictor = calc.predictor
+    nitro = getattr(predictor, "_nitro", None)  # fairchem 2.27 keeps Nitro in its own predictor
     return {
         "nitro": bool(predictor.inference_settings.nitro),
-        "model_class": type(predictor.model.module).__name__,
+        "model_class": "UMANitroModel" if nitro is not None else type(predictor.model.module).__name__,
     }
 
 
@@ -145,8 +148,8 @@ def _fallback_case(calc) -> dict:
     """Nitro keeps serving a vacancy, and falls back on a new element.
 
     Removing a Cu atom leaves the composition (element fractions) of pure Cu
-    unchanged, so Nitro must keep running. Substituting Ni changes it, so
-    fairchem must fall back from Nitro and still answer.
+    unchanged, so Nitro must keep running. Substituting Ni changes it, so the
+    calculator must fall back from Nitro and still answer.
     """
     out = {}
     vacancy = _frames(3)[0]

@@ -37,7 +37,7 @@ import warnings
 from importlib.metadata import PackageNotFoundError, version
 
 #: fairchem-core versions whose ``MOLE.forward`` was read and measured.
-SUPPORTED_VERSIONS = ("2.24.0",)
+SUPPORTED_VERSIONS = ("2.24.0", "2.27.0")
 #: sha256 of ``textwrap.dedent(inspect.getsource(MOLE.forward))`` in them.
 FORWARD_SHA256 = "610e150fed38bd77b6ca371b88ae6d49cef1c373107f4e7d553e1a591737b470"
 

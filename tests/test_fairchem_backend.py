@@ -42,8 +42,19 @@ def _install_fake_fairchem(monkeypatch, seen: dict):
     fairchem = types.ModuleType("fairchem")
     fairchem.core = core
 
+    # Both supported versions build the settings of 2.24's names with these functions.
+    inference = types.ModuleType("fairchem.core.units.mlip_unit.api.inference")
+    for name in ("nitro", "multigpu", "high_precision", "batch", "traineval"):
+        setattr(inference, f"inference_settings_{name}", lambda name=name: f"settings of {name}")
+    inference.UMANitroNotSupportedError = type("UMANitroNotSupportedError", (RuntimeError,), {})
+    inference.MergeMoleConsistencyError = type("MergeMoleConsistencyError", (ValueError,), {})
+
     monkeypatch.setitem(sys.modules, "fairchem", fairchem)
     monkeypatch.setitem(sys.modules, "fairchem.core", core)
+    for package in ("units", "units.mlip_unit", "units.mlip_unit.api"):
+        monkeypatch.setitem(sys.modules, f"fairchem.core.{package}", types.ModuleType(package))
+    sys.modules["fairchem.core.units.mlip_unit.api"].inference = inference
+    monkeypatch.setitem(sys.modules, inference.__name__, inference)
     return FakeFAIRChemCalculator
 
 
@@ -55,11 +66,10 @@ def test_uma_rejects_mps():
 
 
 def test_default_is_uma_nitro_on_uma_s_1p2p1(monkeypatch):
-    """The documented default, and the reason the extra needs fairchem >=2.24.
+    """The documented default.
 
-    UMA Nitro runs only `uma-s-1p2p1`, and the `nitro` preset name exists from
-    fairchem-core 2.24.0. Pinning both strings here means a silent revert to an
-    earlier checkpoint or to a non-Nitro preset cannot pass.
+    UMA Nitro runs only `uma-s-1p2p1`. Pinning both strings here means a silent
+    revert to an earlier checkpoint or to a non-Nitro preset cannot pass.
     """
     seen: dict = {}
     fake = _install_fake_fairchem(monkeypatch, seen)
@@ -70,7 +80,7 @@ def test_default_is_uma_nitro_on_uma_s_1p2p1(monkeypatch):
     assert seen["model"] == "uma-s-1p2p1"
     assert seen["device"] == "cpu"
     assert seen["kwargs"] == {"task_name": "omat"}
-    assert seen["predict_unit_kwargs"] == {"inference_settings": "nitro"}
+    assert seen["predict_unit_kwargs"] == {"inference_settings": "settings of nitro"}
 
 
 def test_an_earlier_checkpoint_stays_selectable(monkeypatch):
@@ -98,7 +108,8 @@ def test_every_inference_preset_reaches_the_predict_unit(monkeypatch, name):
 
     get_calculator("uma", device="cpu", inference_settings=name)
 
-    assert seen["predict_unit_kwargs"] == {"inference_settings": name}
+    selected = {"default": "nitro", "high-precision": "high_precision"}.get(name, name)
+    assert seen["predict_unit_kwargs"] == {"inference_settings": f"settings of {selected}"}
     assert "inference_settings" not in seen["kwargs"]
 
 
@@ -113,8 +124,47 @@ def test_an_inference_settings_object_passes_through(monkeypatch):
     assert seen["predict_unit_kwargs"]["inference_settings"] is settings
 
 
+@pytest.mark.parametrize(
+    ("device", "nitro_runs", "expected"),
+    [("cuda", True, ["nitro", "batch"]), ("cuda", False, ["nitro", "multigpu", "batch"]),
+     ("cpu", False, ["nitro", "batch"])],
+)
+def test_a_fast_mode_falls_back_when_fairchem_refuses(monkeypatch, device, nitro_runs, expected):
+    """fairchem-core 2.27 raises for a GPU without Nitro, the CPU and a new composition."""
+    seen: dict = {}
+    _install_fake_fairchem(monkeypatch, seen)
+    monkeypatch.setattr("ase_calculator_kit.backends.mlip.fairchem.resolve_device", lambda device: device)
+    inference = sys.modules["fairchem.core.units.mlip_unit.api.inference"]
+    loaded = []
+
+    class Unit:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def predict(self, composition):
+            if composition != "Pt36" and self.settings != "settings of batch":
+                raise inference.MergeMoleConsistencyError("another composition\n\nChoose one: ...")
+            return composition
+
+    def get_predict_unit(model, device, inference_settings):
+        loaded.append(inference_settings.removeprefix("settings of "))
+        if inference_settings == "settings of nitro" and not nitro_runs:
+            raise inference.UMANitroNotSupportedError("no Nitro here\n\nChoose one: ...")
+        return Unit(inference_settings)
+
+    monkeypatch.setattr(sys.modules["fairchem.core"].pretrained_mlip, "get_predict_unit", get_predict_unit)
+
+    with pytest.warns(UserWarning) as caught:
+        get_calculator("uma", device=device)
+        for composition in ("Pt36", "COPt36", "CO", "Pt36"):
+            assert seen["predictor"].predict(composition) == composition
+
+    assert loaded == expected  # each change happens once
+    assert len(caught) == len(expected) - 1
+    assert seen["predictor"].settings == "settings of batch"
+
+
 def test_a_misspelled_preset_is_refused_before_the_download(monkeypatch):
-    """fairchem checks the name with a bare `assert`, which `python -O` strips."""
     seen: dict = {}
     _install_fake_fairchem(monkeypatch, seen)
 
@@ -148,7 +198,7 @@ def test_a_fine_tune_gets_its_only_task_by_default(monkeypatch, model, task):
 
     assert seen["model"] == model
     assert seen["kwargs"] == {"task_name": task}
-    assert seen["predict_unit_kwargs"] == {"inference_settings": "nitro"}
+    assert seen["predict_unit_kwargs"] == {"inference_settings": "settings of nitro"}
     get_calculator("uma", device="cpu", model=model, task=task)  # explicit is fine
     assert seen["kwargs"] == {"task_name": task}
 
@@ -209,7 +259,7 @@ def test_esen_is_separate_and_omol_only(monkeypatch):
     get_calculator("esen", device="cpu")
     assert seen["model"] == "esen-sm-conserving-all-omol"
     assert seen["kwargs"] == {"task_name": "omol"}
-    assert seen["predict_unit_kwargs"] == {"inference_settings": "batch"}
+    assert seen["predict_unit_kwargs"] == {"inference_settings": "settings of batch"}
     for model in ESEN_MODELS:
         get_calculator("esen", model=model, device="cpu")
         assert seen["model"] == model

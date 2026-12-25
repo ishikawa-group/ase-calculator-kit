@@ -10,7 +10,7 @@ abstract: >-
   single points, relaxations and molecular dynamics.
 type: software
 license: MIT
-version: 0.7.1
+version: 0.7.2
 date-released: "2026-12-25"
 repository-code: "https://github.com/ishikawa-group/ase-calculator-kit"
 url: "https://github.com/ishikawa-group/ase-calculator-kit"

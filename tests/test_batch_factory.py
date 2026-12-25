@@ -185,6 +185,22 @@ def test_uma_batch_materials_task_computes_stress(monkeypatch, recorder):
     assert result["d3_xc"] == "pbe"
 
 
+@pytest.mark.parametrize(
+    ("fairchem", "torch_sim", "works"),
+    [("2.24.0", "0.6.2", True), ("2.27.0", "0.7.0", True), ("2.26.0", "0.7.0", False), ("2.27.0", "0.6.2", False)],
+)
+def test_uma_batch_refuses_a_torch_sim_it_cannot_read(monkeypatch, recorder, fairchem, torch_sim, works):
+    _fake_fairchem_torchsim(monkeypatch, {})
+    installed = {"fairchem-core": fairchem, "torch-sim-atomistic": torch_sim}
+    monkeypatch.setattr("ase_calculator_kit.backends.mlip.fairchem.version", installed.__getitem__)
+
+    if works:
+        get_batch_calculator("uma", device="cpu")
+    else:
+        with pytest.raises(BatchNotSupportedError, match="need torch-sim 0.7, earlier ones 0.6"):
+            get_batch_calculator("uma", device="cpu")
+
+
 def test_uma_batch_omol_requires_charge_and_spin(monkeypatch, recorder):
     seen: dict = {}
     _fake_fairchem_torchsim(monkeypatch, seen)
